@@ -2738,14 +2738,25 @@ function badgeForTotal(total){
   return{badge:'Crítico',badgeC:'var(--rd)',badgeBg:'var(--rd2)'};
 }
 // v186 -- FIX RAIZ (25-nov-2026): se elimina el neteo del Fondo Emergencia (feFin, v175/v183). Cuando el FE financia Carro/Moto se MUEVE LA ASIGNACION en los datos (Carro/Moto sube, el item de Ahorro baja o desaparece) y despues se repone: asi lo que se muestra, lo que hay dentro y el reparto salen de la MISMA lista de items, sin descontar nada en las vistas (el neteo en vistas dejaba Ahorro en 80 con 240 dentro y el reparto en 640 en vez de 800).
-function catAmt(c,id){const key=keyMap[c.id];return key?itemsForKey(key,id).reduce((s,x)=>s+x.a,0):c.a;}
+function catAmt(c,id){const key=keyMap[c.id];return key?(key==='servicios'?itemsAporteServicios(id):itemsForKey(key,id)).reduce((s,x)=>s+x.a,0):c.a;}
+// v190 (2-dic-2026) -- SERVICIOS: ASIGNACION FIJA (aporte) vs RECIBO REAL (pago). La asignacion (Luz 100 + Agua 43 = 143/mes) alimenta el aporte, el total de la categoria y el reparto; el recibo real (item.a) solo mueve el saldo del bolso Servicios (v191). Se DERIVA (no se persiste): no hay que migrar los meses de Firestore. Rige desde ene-2027 (el bolso arranca en 0; dic ya esta pagado). Agua en enero: asignacion = recibo real (llega el 20-dic, antes de la nomina); si aun no esta cargado, plantilla 86.03.
+function servicioBolsoActivo(id){return MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene');}
+function itemsAporteServicios(id){
+  const its=itemsForKey('servicios',id);
+  if(!servicioBolsoActivo(id))return its;
+  const ag=its.find(x=>x.id==='svc9');
+  const out=its.filter(x=>x.id!=='svc8'&&x.id!=='svc9');
+  out.push({id:'svc8',l:'Luz (asignación)',a:100});
+  out.push({id:'svc9',l:'Agua (asignación)',a:id==='ene'?((ag&&ag.a>0)?ag.a:86.03):43});
+  return out;
+}
 // v186 -- limpia el marcador feFin (ya no existe) de los items de Carro/Moto y su leyenda
 function migrarFeFinCarro(ov){ov.forEach(x=>{if(x&&x.feFin!=null){delete x.feFin;if(typeof x.d==='string')x.d=x.d.replace(' · cubierto con el Fondo Emergencia','').replace('sobrante de los 160 del FE','adicionales');}});}
 function recalcMonthTotals(id){
   const m=MONTHS[id];if(!m)return;
   // Refrescar c.a de cada categoría desde su detalle real (efecto secundario
   // que otras vistas esperan) — el reparto en sí ya no se calcula acá.
-  m.cats.forEach(c=>{const key=keyMap[c.id];if(key)c.a=itemsForKey(key,id).reduce((s,x)=>s+x.a,0);});
+  m.cats.forEach(c=>{const key=keyMap[c.id];if(key)c.a=(key==='servicios'?itemsAporteServicios(id):itemsForKey(key,id)).reduce((s,x)=>s+x.a,0);});
   m.cats.forEach(c=>{if(c.id===id+'-svc')c.confirmed=svcConfirmado(id);if(c.id===id+'-col'&&itemsForKey('colegio',id).some(x=>x.est===true))c.confirmed=false;});   // v148 / v158
   // Reparto desde la fuente única (v26): mismo número que aporteTotales.
   const r=repartoMes(id);
@@ -3263,7 +3274,7 @@ function repartoMes(id){
     // explícito (ej. Claude: 100% Jofre) — esos no entran al split de categoría.
     const key=keyMap[c.id];
     if(key==='servicios'){
-      itemsForKey(key,id).forEach(it=>{
+      itemsAporteServicios(id).forEach(it=>{
         if(it.personalSplit==='jofre'){jofre+=it.a;}
         else if(it.personalSplit==='massiel'){massiel+=it.a;}
         else{const sp=splitAmount(c.rule,it.a);if(sp){jofre+=sp.jofre;massiel+=sp.massiel;}else{jofre+=it.a*0.55;massiel+=it.a*0.45;}}
