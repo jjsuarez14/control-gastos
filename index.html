@@ -1848,14 +1848,7 @@ function ordenarMovsPorFecha(arr){
     return A.i-B.i;
   }).map(x=>x.m);
 }
-function splitFromCuotaTags(tags){
-  if(!Array.isArray(tags))return null;
-  if(tags.includes('50/50'))return{jofre:0.5,massiel:0.5};
-  if(tags.includes('55/45'))return{jofre:0.55,massiel:0.45};
-  if(tags.includes('Solo Jofre'))return{jofre:1,massiel:0};
-  if(tags.includes('Solo Massiel'))return{jofre:0,massiel:1};
-  return null;
-}
+function splitFromCuotaTags(tags,id){ if(!Array.isArray(tags))return null; const t=['50/50','55/45','Compartido','Solo Jofre','Solo Massiel'].find(function(x){return tags.includes(x);}); if(!t)return null; return splitFracs(reglaEfectiva(t,id)); } // v195 -- precedencia igual que antes; 50/50, 55/45 y Compartido siguen la regla del mes
 function tagToAcc(tag){return tag==='CB'?'CAIXA':tag==='TR'?'TRJ':tag==='BBVA'?'BBVA':tag==='TRM'?'TRM':null;}
 // v172 -- My Box Jubilacion (hucha de Caixa, 71,30/mes, 100% Jofre, sale de su disponible BBVA via "Enviar a Caixa"; Caixa la debita sola).
 // Desde diciembre: Vacaciones va a TR Jofre (no a TRJA) y TRJA pasa a ser My Box.
@@ -2734,13 +2727,12 @@ const TAREAS_PROGRAMADAS={};
 // Categorías donde el reparto ya está resuelto por el pool del Fondo Mutuo --
 // no tiene sentido volver a preguntar 55/45 / 50/50 al crear una tarea ahí.
 const POOL_FUNDED_CATS=['Ahorro','Compartir Familiar','Vacaciones'];
-function splitAmount(rule,amt){
-  if(rule==='55/45')return{jofre:amt*0.55,massiel:amt*0.45};
-  if(rule==='50/50')return{jofre:amt*0.5,massiel:amt*0.5};
-  if(rule==='Solo Jofre')return{jofre:amt,massiel:0};
-  if(rule==='Solo Massiel')return{jofre:0,massiel:amt};
-  return null;
-}
+// v195 -- regla de reparto compartido por mes, derivada (los meses persistidos no se migran).
+// jun-dic 2026 conservan sus reglas historicas; desde enero 2027 todo lo compartido (55/45, 50/50 y 'Compartido') usa 59/41; desde mayo 2027, 60/40.
+function reglaCompartida(id){const i=MONTH_ORDER.indexOf(id);if(i<MONTH_ORDER.indexOf('ene'))return'55/45';return i<MONTH_ORDER.indexOf('may')?'59/41':'60/40';}
+function reglaEfectiva(rule,id){if(rule==='Compartido')return reglaCompartida(id);if((rule==='55/45'||rule==='50/50')&&MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene'))return reglaCompartida(id);return rule;}
+function splitFracs(rule){ if(rule==='55/45')return{jofre:0.55,massiel:0.45}; if(rule==='50/50')return{jofre:0.5,massiel:0.5}; if(rule==='59/41')return{jofre:0.59,massiel:0.41}; if(rule==='60/40')return{jofre:0.6,massiel:0.4}; if(rule==='Solo Jofre')return{jofre:1,massiel:0}; if(rule==='Solo Massiel')return{jofre:0,massiel:1}; return null; }
+function splitAmount(rule,amt,id){ const f=splitFracs(reglaEfectiva(rule,id)); return f?{jofre:amt*f.jofre,massiel:amt*f.massiel}:null; }
 function badgeForTotal(total){
   if(total<=3000)return{badge:'Holgado',badgeC:'var(--gn)',badgeBg:'var(--gn2)'};
   if(total<=3300)return{badge:'Estable',badgeC:'var(--gd)',badgeBg:'var(--gd2)'};
@@ -2875,7 +2867,7 @@ function openMov(id){
    document.getElementById('mov-jofre-total').textContent=fmtAporte(_ap.jofre);
    document.getElementById('mov-massiel-total').textContent=fmtAporte(_ap.massiel);}
   const catsView=d.cats.map(c=>{const key=keyMap[c.id];if(key)c.a=itemsForKey(key,id).reduce((s,x)=>s+x.a,0);return c;});
-  document.getElementById('mov-cats').innerHTML=catsView.map(c=>{const isCustom=c.id.indexOf('custom-')===0;return `<div class="fxr" onclick="${c.drill?'showFx(\''+c.id+'\',\''+c.l+'\')':'void(0)'}"><div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--t1)" id="lblc-${c.id}">${c.l}${c.confirmed===false?' <span style="font-size:9px;font-weight:700;color:var(--gd);background:var(--gd2);padding:1px 6px;border-radius:5px;vertical-align:middle">SIN CONFIRMAR</span>':''}</div><div style="font-size:10px;color:var(--t3);margin-top:2px">${c.rule}</div></div><div style="font-size:14px;font-weight:700;color:${c.confirmed===false?'var(--gd)':'var(--t1)'};margin-right:8px" id="ca-${c.id}">${fmtE(catAmt(c,id))}</div>${c.drill?'<i class="ti ti-chevron-right" style="font-size:13px;color:var(--t3)"></i>':'<button onclick="event.stopPropagation();openEdit(\''+c.id+'\',\''+c.l+'\','+c.a+')" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--bd2);background:var(--s2);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-pencil" style="font-size:13px;color:var(--t2)"></i></button>'}${isCustom?'<button onclick="event.stopPropagation();deleteCat(\''+c.id+'\',\''+c.l.replace(/'/g,"\\\\'")+'\')" style="width:30px;height:30px;border-radius:8px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:6px"><i class="ti ti-trash" style="font-size:13px;color:var(--rd)"></i></button>':''}</div>`;}).join('')+`<div style="padding:10px 0 4px"><button class="btng" style="background:var(--s2);color:var(--t1);border:1px dashed var(--bd2)" onclick="openAddItem('cat')">+ Agregar gasto fijo</button></div>`;
+  document.getElementById('mov-cats').innerHTML=catsView.map(c=>{const isCustom=c.id.indexOf('custom-')===0;return `<div class="fxr" onclick="${c.drill?'showFx(\''+c.id+'\',\''+c.l+'\')':'void(0)'}"><div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--t1)" id="lblc-${c.id}">${c.l}${c.confirmed===false?' <span style="font-size:9px;font-weight:700;color:var(--gd);background:var(--gd2);padding:1px 6px;border-radius:5px;vertical-align:middle">SIN CONFIRMAR</span>':''}</div><div style="font-size:10px;color:var(--t3);margin-top:2px">${reglaEfectiva(c.rule,id)}</div></div><div style="font-size:14px;font-weight:700;color:${c.confirmed===false?'var(--gd)':'var(--t1)'};margin-right:8px" id="ca-${c.id}">${fmtE(catAmt(c,id))}</div>${c.drill?'<i class="ti ti-chevron-right" style="font-size:13px;color:var(--t3)"></i>':'<button onclick="event.stopPropagation();openEdit(\''+c.id+'\',\''+c.l+'\','+c.a+')" style="width:30px;height:30px;border-radius:8px;border:1px solid var(--bd2);background:var(--s2);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-pencil" style="font-size:13px;color:var(--t2)"></i></button>'}${isCustom?'<button onclick="event.stopPropagation();deleteCat(\''+c.id+'\',\''+c.l.replace(/'/g,"\\\\'")+'\')" style="width:30px;height:30px;border-radius:8px;border:1px solid rgba(239,68,68,.3);background:rgba(239,68,68,.08);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:6px"><i class="ti ti-trash" style="font-size:13px;color:var(--rd)"></i></button>':''}</div>`;}).join('')+`<div style="padding:10px 0 4px"><button class="btng" style="background:var(--s2);color:var(--t1);border:1px dashed var(--bd2)" onclick="openAddItem('cat')">+ Agregar gasto fijo</button></div>`;
   const cuotasView=cuotasFor(id);
   const customCount=(d.cuotas||[]).length;
   const customStart=cuotasView.length-customCount;
@@ -2946,7 +2938,7 @@ function renderCuentaWrap(){
   document.getElementById('add-cuenta-wrap').innerHTML=CUENTA_OPTS.map((o,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddCuenta(this,${o.v===null?'null':`'${o.v}'`})">${o.l}</div>`).join('');
 }
 function selAddCuenta(el,val){document.querySelectorAll('#add-cuenta-wrap .resp-item').forEach(e=>e.classList.remove('on-comp'));el.classList.add('on-comp');addCuentaSel=val;}
-function openAddSubItem(){addMode='sub';applyMode='solo';document.getElementById('add-title').textContent='Nuevo ítem';document.getElementById('add-rule-label').textContent='REGLA DE REPARTO';document.getElementById('add-name').value='';document.getElementById('add-amount').value='';const rules=['55/45','50/50','Solo Jofre','Solo Massiel'];addRuleSel=rules[0];document.getElementById('add-rule-wrap').innerHTML=rules.map((r,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddRule(this,'${r}')">${r}</div>`).join('');document.getElementById('add-rule-block').style.display='';document.getElementById('add-cuenta-block').style.display='';renderCuentaWrap();const aab=document.getElementById('add-apply-block');if(aab){aab.style.display='';document.querySelectorAll('#add-apply-wrap .resp-item').forEach((el,i)=>el.classList.toggle('on-comp',i===0));}document.getElementById('addModal').style.display='flex';}
+function openAddSubItem(){addMode='sub';applyMode='solo';document.getElementById('add-title').textContent='Nuevo ítem';document.getElementById('add-rule-label').textContent='REGLA DE REPARTO';document.getElementById('add-name').value='';document.getElementById('add-amount').value='';const rules=['Compartido','Solo Jofre','Solo Massiel'];addRuleSel=rules[0];document.getElementById('add-rule-wrap').innerHTML=rules.map((r,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddRule(this,'${r}')">${r}</div>`).join('');document.getElementById('add-rule-block').style.display='';document.getElementById('add-cuenta-block').style.display='';renderCuentaWrap();const aab=document.getElementById('add-apply-block');if(aab){aab.style.display='';document.querySelectorAll('#add-apply-wrap .resp-item').forEach((el,i)=>el.classList.toggle('on-comp',i===0));}document.getElementById('addModal').style.display='flex';}
 function openEdit(itemId,label,currentAmt){editingId=itemId;applyMode='solo';document.getElementById('edit-title').textContent='Editar';document.getElementById('edit-name').value=label||'';document.getElementById('edit-amount').value=currentAmt||'';document.querySelectorAll('.edit-modal .resp-item').forEach((el,i)=>{el.classList.remove('on-comp');if(i===0)el.classList.add('on-comp');});document.getElementById('editModal').style.display='flex';}
 function closeEdit(){document.getElementById('editModal').style.display='none';}
 function selApply(el,mode){document.querySelectorAll('.edit-modal .resp-item').forEach(e=>e.classList.remove('on-comp'));el.classList.add('on-comp');applyMode=mode;}
@@ -3129,7 +3121,7 @@ function saveEdit(){
   }
   closeEdit();updTile();{const fm=document.getElementById('fmov');if(fm&&fm.style.display==='block')renderFondoMutuoMassiel();}toast('✓ Cambio guardado — totales actualizados','var(--tl)');saveState();
 }
-function openAddItem(mode){addMode=mode;applyMode='solo';document.getElementById('add-title').textContent=mode==='cat'?'Nuevo gasto fijo':'Nueva cuota / servicio';document.getElementById('add-rule-label').textContent=mode==='cat'?'REGLA DE REPARTO':'CUENTA';document.getElementById('add-name').value='';document.getElementById('add-amount').value='';const rules=mode==='cat'?['55/45','50/50','Solo Jofre','Solo Massiel']:['BBVA','Caixa','TR Jofre'];addRuleSel=rules[0];document.getElementById('add-rule-wrap').innerHTML=rules.map((r,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddRule(this,'${r}')">${r}</div>`).join('');document.getElementById('add-rule-block').style.display='';if(mode==='cat'){document.getElementById('add-cuenta-block').style.display='';renderCuentaWrap();}else{document.getElementById('add-cuenta-block').style.display='none';}const aab=document.getElementById('add-apply-block');if(aab)aab.style.display='none';document.getElementById('addModal').style.display='flex';}
+function openAddItem(mode){addMode=mode;applyMode='solo';document.getElementById('add-title').textContent=mode==='cat'?'Nuevo gasto fijo':'Nueva cuota / servicio';document.getElementById('add-rule-label').textContent=mode==='cat'?'REGLA DE REPARTO':'CUENTA';document.getElementById('add-name').value='';document.getElementById('add-amount').value='';const rules=mode==='cat'?['Compartido','Solo Jofre','Solo Massiel']:['BBVA','Caixa','TR Jofre'];addRuleSel=rules[0];document.getElementById('add-rule-wrap').innerHTML=rules.map((r,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddRule(this,'${r}')">${r}</div>`).join('');document.getElementById('add-rule-block').style.display='';if(mode==='cat'){document.getElementById('add-cuenta-block').style.display='';renderCuentaWrap();}else{document.getElementById('add-cuenta-block').style.display='none';}const aab=document.getElementById('add-apply-block');if(aab)aab.style.display='none';document.getElementById('addModal').style.display='flex';}
 function selAddRule(el,val){document.querySelectorAll('#add-rule-wrap .resp-item').forEach(e=>e.classList.remove('on-comp'));el.classList.add('on-comp');addRuleSel=val;}
 function closeAddItem(){document.getElementById('addModal').style.display='none';}
 function syncPagoForNewItem(monthId,label,tag,amt){
@@ -3358,11 +3350,11 @@ function repartoMes(id){
       itemsAporteServicios(id).forEach(it=>{
         if(it.personalSplit==='jofre'){jofre+=it.a;}
         else if(it.personalSplit==='massiel'){massiel+=it.a;}
-        else{const sp=splitAmount(c.rule,it.a);if(sp){jofre+=sp.jofre;massiel+=sp.massiel;}else{jofre+=it.a*0.55;massiel+=it.a*0.45;}}
+        else{const sp=splitAmount(c.rule,it.a,id);if(sp){jofre+=sp.jofre;massiel+=sp.massiel;}else{const _f=splitFracs(reglaCompartida(id));jofre+=it.a*_f.jofre;massiel+=it.a*_f.massiel;}}
       });
       return;
     }
-    const sp=splitAmount(c.rule,c.a); // v186: sin neteo del FE (la asignacion ya se movio en los items)
+    const sp=splitAmount(c.rule,c.a,id); // v186: sin neteo del FE (la asignacion ya se movio en los items)
     if(sp){jofre+=sp.jofre;massiel+=sp.massiel;}
   });
   // Cuotas: cada una por su responsabilidad real (tags)
@@ -3371,9 +3363,9 @@ function repartoMes(id){
     if(c.fondoFE)return; // v173: financiada por el Fondo Emergencia -- no entra al reparto (su reposicion va por Ahorro)
     if((c.tags||[]).includes('Mercado'))return; // v172: cargo a la asignacion de Mercado -- no suma aporte extra
     const amt=moneyFromStr(c.amt);
-    const sp=splitFromCuotaTags(c.tags);
+    const sp=splitFromCuotaTags(c.tags,id);
     if(sp){jofre+=amt*sp.jofre;massiel+=amt*sp.massiel;}
-    else{jofre+=amt*0.55;massiel+=amt*0.45;}
+    else{const _f=splitFracs(reglaCompartida(id));jofre+=amt*_f.jofre;massiel+=amt*_f.massiel;}
   });
   jofre+=myBoxMensual(id); // v172: My Box, 100% Jofre
   return {jofre:Math.round(jofre*100)/100, massiel:Math.round(massiel*100)/100};
