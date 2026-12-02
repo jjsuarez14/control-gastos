@@ -252,8 +252,9 @@ body.role-massiel #nb-i,body.role-massiel #nb-p,body.role-massiel #nb-h,body.rol
         <div style="cursor:pointer" onclick="event.stopPropagation();showPendienteAccount('BBVA')"><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Pdte. cobro</div><div style="font-size:13px;font-weight:700;color:var(--rd)" id="bbva-pendiente">€0,00</div></div>
       </div>
       <div style="font-size:9px;color:var(--t3);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0 0 5px 1px">Fondos dentro de BBVA</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
         <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showFondoEmergenciaDetail()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#30D158"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">F. Emergencia</div><div style="font-size:15px;font-weight:800;color:#30D158" id="bbva-tile-femerg">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-femerg-note">Sin iniciar</div></div>
+        <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showServiciosBolsoDetail()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#FFD60A"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">Servicios</div><div style="font-size:15px;font-weight:800;color:#FFD60A" id="bbva-tile-svc">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-svc-note"></div></div>
         <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showFondoMutuoMassiel()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#BF5AF2"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">Fondo Mutuo</div><div style="font-size:15px;font-weight:800;color:#BF5AF2" id="bbva-tile-fmutuo">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-fmutuo-note"></div></div>
       </div>
       </div>
@@ -613,7 +614,8 @@ function disponibleCuenta(acc){
   const fmReservado=(acc==='BBVA')?Math.max(0,Math.round((fondoMutuoEnCuenta(ACTIVE_ID)-fondoMutuoEfectivoPend(ACTIVE_ID))*100)/100):0;
   const feReservado=(acc==='BBVA')?fondoEmergenciaEnCuenta():0; // v92 -- reservado del Fondo Emergencia, mismo patrón que fmReservado
   const bgReservado=(acc==='CAIXA')?bolsoGasolinaReservado():0; // v177 -- Bolso Gasolina reservado en Caixa (mismo patron que feReservado en BBVA)
-  const d=saldo-gastosPropiosPend(acc)-fondeoSalientePend(acc)+fondeoEntrantePend(acc)-fmReservado-feReservado-bgReservado;
+  const svReservado=(acc==='BBVA')?bolsoServiciosLibre():0; // v191 -- bolso Servicios: reserva SOLO el remanente no pendiente (lo pendiente ya resta via gastosPropiosPend; asi no se cuenta dos veces)
+  const d=saldo-gastosPropiosPend(acc)-fondeoSalientePend(acc)+fondeoEntrantePend(acc)-fmReservado-feReservado-bgReservado-svReservado;
   return Math.round(d*100)/100;
 }
 const MONTH_NUM={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,oct:10,nov:11,dic:12};
@@ -824,7 +826,7 @@ function toggleSaldosOcultos(){
     if(fmovLastFn==='mutuo')renderFondoMutuoMassiel();
     else if(fmovLastFn==='emergencia')renderFondoEmergenciaDetail();
     else if(fmovLastFn==='gasolina')renderBolsoGasolinaDetail();
-    else if(fmovLastFn==='tdc')renderTdcDetail();
+    else if(fmovLastFn==='tdc')renderTdcDetail(); else if(fmovLastFn==='servicios')renderServiciosBolsoDetail();
   }
 }
 function updEyeIcons(){
@@ -891,6 +893,8 @@ function updTile(){
   const bfm=document.getElementById('bbva-tile-fmutuo');if(bfm)bfm.textContent=fmtSaldo(fondoMutuoDisponible(ACTIVE_ID));
   const bfe=document.getElementById('bbva-tile-femerg');if(bfe)bfe.textContent=fmtSaldo(fondoEmergenciaEnCuenta());
   const bfeN=document.getElementById('bbva-tile-femerg-note');if(bfeN)bfeN.textContent=fondoEmergenciaEnCuenta()>0?'Reservado en BBVA':'Sin iniciar';
+    const bsv=document.getElementById('bbva-tile-svc');if(bsv){const sv=bolsoServiciosSaldo();bsv.textContent=fmtSaldo(sv);bsv.style.color=colorSaldo(sv,'var(--rd)','#FFD60A');}
+    const bsvN=document.getElementById('bbva-tile-svc-note');if(bsvN){const pv=bolsoServiciosPendiente();bsvN.textContent=!servicioBolsoActivo(ACTIVE_ID)?'Desde enero':(pv>0?'Pdte '+fmtSaldo(pv):'Luz + Agua');}
   const bfmN=document.getElementById('bbva-tile-fmutuo-note');if(bfmN){const fmPend=fondoMutuoPendientes(ACTIVE_ID).reduce((s,x)=>s+x.a,0);bfmN.textContent=fmPend>0?fmtSaldo(fmPend)+' pdte.':'';}
   const ib=document.getElementById('d-ibkr');if(ib)ib.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
   const pmIb=document.getElementById('pm-ibkr');if(pmIb)pmIb.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
@@ -2749,6 +2753,41 @@ function itemsAporteServicios(id){
   out.push({id:'svc8',l:'Luz (asignación)',a:100});
   out.push({id:'svc9',l:'Agua (asignación)',a:id==='ene'?((ag&&ag.a>0)?ag.a:86.03):43});
   return out;
+}
+// v191 (2-dic-2026) -- BOLSO SERVICIOS dentro de BBVA (decision de Jofre 1/2-dic). Aportado = asignacion (Luz 100 + Agua 43; enero Agua = recibo real) de ene al mes activo; consumido = parte real de Luz (dentro de Enviar a Ma. Lara) y Agua de las tareas YA pagadas (se deriva de las tareas, no hay movimientos nuevos). El saldo NO se recorta a 0 (el central 2027 llega a -14 y -70 en nov). disponibleCuenta('BBVA') reserva solo el remanente no pendiente: lo pendiente ya resta completo via gastosPropiosPend (leccion traspasoFE: no restar dos veces).
+function bolsoServiciosAsigMes(m){return itemsAporteServicios(m).filter(x=>x.id==='svc8'||x.id==='svc9').reduce((s,x)=>s+x.a,0);}
+function bolsoServiciosParte(p,mid){
+  if(!p||p.amt==null||!servicioBolsoActivo(mid))return 0;
+  if(p.id===mid+'-agua')return p.amt;
+  if(p.id===mid+'-eac-malara'){const luz=itemsForKey('servicios',mid).find(x=>x.l==='Luz');return Math.min(p.amt,(luz&&luz.a>0)?luz.a:0);}
+  return 0;
+}
+function bolsoServiciosMeses(){const idx=MONTH_ORDER.indexOf(ACTIVE_ID);return MONTH_ORDER.filter((m,i)=>i<=idx&&servicioBolsoActivo(m));}
+function bolsoServiciosAportado(){return Math.round(bolsoServiciosMeses().reduce((s,m)=>s+bolsoServiciosAsigMes(m),0)*100)/100;}
+function bolsoServiciosConsumido(){let s=0;bolsoServiciosMeses().forEach(m=>{(MONTH_PAGOS[m]||[]).forEach(p=>{const q=bolsoServiciosParte(p,m);if(q>0&&(p.done||(m===ACTIVE_ID&&tieneMovEjecutado(p))))s+=q;});});return Math.round(s*100)/100;}
+function bolsoServiciosPendiente(){let s=0;(MONTH_PAGOS[ACTIVE_ID]||[]).forEach(p=>{const q=bolsoServiciosParte(p,ACTIVE_ID);if(q>0&&tareaPendiente(p))s+=q;});return Math.round(s*100)/100;}
+function bolsoServiciosSaldo(){return Math.round((bolsoServiciosAportado()-bolsoServiciosConsumido())*100)/100;}
+function bolsoServiciosLibre(){return Math.max(0,Math.round((Math.max(0,bolsoServiciosSaldo())-bolsoServiciosPendiente())*100)/100);}
+function showServiciosBolsoDetail(){fmovLastFn='servicios';renderServiciosBolsoDetail();document.getElementById('fmov').style.display='block';}
+function renderServiciosBolsoDetail(){
+  const massielView=massielViewActive();
+  const aportado=bolsoServiciosAportado(),consumido=bolsoServiciosConsumido(),saldo=bolsoServiciosSaldo(),pend=bolsoServiciosPendiente();
+  const mm=v=>SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':fmtE(v);
+  const box=(l,v,c)=>'<div style="flex:1;background:var(--s1);border-radius:10px;padding:9px"><div style="font-size:9px;color:var(--t3);margin-bottom:3px">'+l+'</div><div style="font-size:14px;font-weight:700;color:'+c+'">'+mm(v)+'</div></div>';
+  let html='<div style="padding:16px 16px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px"><div style="width:36px;height:36px;border-radius:10px;background:#FFD60A22;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-bolt" style="font-size:17px;color:#FFD60A"></i></div><div style="flex:1"><div style="font-size:15px;font-weight:700;color:var(--t1)">Servicios</div><div style="font-size:11px;color:var(--t2)">Luz + Agua · '+(massielView?'solo lectura':'dentro de BBVA')+'</div></div><button onclick="document.getElementById(&quot;fmov&quot;).style.display=&quot;none&quot;" style="background:var(--bd);border:none;border-radius:8px;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x" style="font-size:14px;color:var(--t2)"></i></button></div>';
+  html+='<div style="display:flex;gap:8px;padding:12px 16px">'+box('APORTADO',aportado,'var(--tl)')+box('CONSUMIDO',consumido,'var(--rd)')+box('SALDO',saldo,saldo<0?'var(--rd)':'#FFD60A')+'</div>';
+  if(pend>0)html+='<div style="padding:0 16px 8px;font-size:11px;color:var(--t2)">Recibos pendientes de pago: '+mm(pend)+'</div>';
+  html+='<div style="padding:4px 16px 16px"><div style="font-size:9px;color:var(--t3);font-weight:700;letter-spacing:.07em;margin-bottom:6px">MOVIMIENTOS</div>';
+  const rowHTML=(dt,l,aStr,positive)=>'<div style="display:flex;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-size:9px;color:var(--t3);width:42px;flex-shrink:0;text-align:center">'+dt+'</div><div style="flex:1;font-size:12px;color:var(--t1)">'+l+'</div><div style="font-size:13px;font-weight:700;color:'+(positive?'var(--tl)':'var(--rd)')+'">'+(SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':aStr)+'</div></div>';
+  let rows='';
+  bolsoServiciosMeses().forEach(mid=>{
+    const nm=MONTHS[mid]?MONTHS[mid].name.slice(0,3):mid;
+    rows+=rowHTML(nm,'Asignación Luz + Agua','+'+fmtE(bolsoServiciosAsigMes(mid)),true);
+    (MONTH_PAGOS[mid]||[]).forEach(p=>{const q=bolsoServiciosParte(p,mid);if(q>0)rows+=rowHTML(nm,(p.id===mid+'-agua'?'Agua':'Luz')+((p.done||(mid===ACTIVE_ID&&tieneMovEjecutado(p)))?' · pagado':' · pendiente'),'-'+fmtE(q),false);});
+  });
+  html+=rows||'<div style="padding:16px;text-align:center;color:var(--t3);font-size:12px">Rige desde enero de 2027</div>';
+  html+='</div>';
+  document.getElementById('fmov-c').innerHTML=html;
 }
 // v186 -- limpia el marcador feFin (ya no existe) de los items de Carro/Moto y su leyenda
 function migrarFeFinCarro(ov){ov.forEach(x=>{if(x&&x.feFin!=null){delete x.feFin;if(typeof x.d==='string')x.d=x.d.replace(' · cubierto con el Fondo Emergencia','').replace('sobrante de los 160 del FE','adicionales');}});}
