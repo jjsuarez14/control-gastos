@@ -4943,7 +4943,7 @@ function mergeScalarDelta(freshObj,baseObj,actualObj){
     const a=actualObj[k];if(typeof a!=='number')return;
     const b=(baseObj||{})[k];
     const delta=Math.round((a-(typeof b==='number'?b:a))*100)/100;
-    const base=(typeof out[k]==='number')?out[k]:a;
+    const base=(typeof out[k]==='number')?out[k]:(typeof b==='number'?b:a);
     out[k]=Math.round((base+delta)*100)/100;
   });
   return out;
