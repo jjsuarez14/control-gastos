@@ -253,9 +253,9 @@ body.role-massiel #nb-i,body.role-massiel #nb-p,body.role-massiel #nb-h,body.rol
       </div>
       <div style="font-size:9px;color:var(--t3);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:0 0 5px 1px">Fondos dentro de BBVA</div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-        <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showFondoEmergenciaDetail()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#30D158"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">F. Emergencia</div><div style="font-size:15px;font-weight:800;color:#30D158" id="bbva-tile-femerg">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-femerg-note">Sin iniciar</div></div>
         <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showServiciosBolsoDetail()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#FFD60A"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">Servicios</div><div style="font-size:15px;font-weight:800;color:#FFD60A" id="bbva-tile-svc">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-svc-note"></div></div>
         <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showFondoMutuoMassiel()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#BF5AF2"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">Fondo Mutuo</div><div style="font-size:15px;font-weight:800;color:#BF5AF2" id="bbva-tile-fmutuo">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-fmutuo-note"></div></div>
+        <div style="cursor:pointer;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;position:relative;overflow:hidden" onclick="event.stopPropagation();showFamiliaresBolsoDetail()"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:#64D2FF"></div><div style="font-size:10px;color:var(--t2);font-weight:600;margin-bottom:3px">Familiares</div><div style="font-size:15px;font-weight:800;color:#64D2FF" id="bbva-tile-fam">€0,00</div><div style="font-size:9px;color:var(--t3);margin-top:2px" id="bbva-tile-fam-note"></div></div>
       </div>
       </div>
     </div>
@@ -615,7 +615,8 @@ function disponibleCuenta(acc){
   const feReservado=(acc==='BBVA')?fondoEmergenciaEnCuenta():0; // v92 -- reservado del Fondo Emergencia, mismo patrón que fmReservado
   const bgReservado=(acc==='CAIXA')?bolsoGasolinaReservado():0; // v177 -- Bolso Gasolina reservado en Caixa (mismo patron que feReservado en BBVA)
   const svReservado=(acc==='BBVA')?bolsoServiciosLibre():0; // v191 -- bolso Servicios: reserva SOLO el remanente no pendiente (lo pendiente ya resta via gastosPropiosPend; asi no se cuenta dos veces)
-  const d=saldo-gastosPropiosPend(acc)-fondeoSalientePend(acc)+fondeoEntrantePend(acc)-fmReservado-feReservado-bgReservado-svReservado;
+  const famReservado=(acc==='BBVA')?bolsoFamiliaresLibre():0; // v193 -- bolso Variables Familiares: reserva su saldo (no hay tareas pendientes asociadas)
+  const d=saldo-gastosPropiosPend(acc)-fondeoSalientePend(acc)+fondeoEntrantePend(acc)-fmReservado-feReservado-bgReservado-svReservado-famReservado;
   return Math.round(d*100)/100;
 }
 const MONTH_NUM={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,oct:10,nov:11,dic:12};
@@ -826,7 +827,7 @@ function toggleSaldosOcultos(){
     if(fmovLastFn==='mutuo')renderFondoMutuoMassiel();
     else if(fmovLastFn==='emergencia')renderFondoEmergenciaDetail();
     else if(fmovLastFn==='gasolina')renderBolsoGasolinaDetail();
-    else if(fmovLastFn==='tdc')renderTdcDetail(); else if(fmovLastFn==='servicios')renderServiciosBolsoDetail();
+    else if(fmovLastFn==='tdc')renderTdcDetail(); else if(fmovLastFn==='servicios')renderServiciosBolsoDetail();else if(fmovLastFn==='familiares')renderFamiliaresBolsoDetail();
   }
 }
 function updEyeIcons(){
@@ -891,8 +892,8 @@ function updTile(){
   const bd=document.getElementById('bbva-disponible');if(bd){bd.textContent=fmtSaldo(bDisp);bd.style.color=colorSaldo(bDisp,'var(--rd)','var(--tl)');}
   const bp=document.getElementById('bbva-pendiente');if(bp)bp.textContent=fmtSaldo(bbvaPend);
   const bfm=document.getElementById('bbva-tile-fmutuo');if(bfm)bfm.textContent=fmtSaldo(fondoMutuoDisponible(ACTIVE_ID));
-  const bfe=document.getElementById('bbva-tile-femerg');if(bfe)bfe.textContent=fmtSaldo(fondoEmergenciaEnCuenta());
-  const bfeN=document.getElementById('bbva-tile-femerg-note');if(bfeN)bfeN.textContent=fondoEmergenciaEnCuenta()>0?'Reservado en BBVA':'Sin iniciar';
+    const bfa=document.getElementById('bbva-tile-fam');if(bfa){const fa=bolsoFamiliaresSaldo();bfa.textContent=fmtSaldo(fa);bfa.style.color=colorSaldo(fa,'var(--rd)','#64D2FF');}
+    const bfaN=document.getElementById('bbva-tile-fam-note');if(bfaN)bfaN.textContent=!bolsoFamiliaresActivo(ACTIVE_ID)?'Desde enero':'Variables';
     const bsv=document.getElementById('bbva-tile-svc');if(bsv){const sv=bolsoServiciosSaldo();bsv.textContent=fmtSaldo(sv);bsv.style.color=colorSaldo(sv,'var(--rd)','#FFD60A');}
     const bsvN=document.getElementById('bbva-tile-svc-note');if(bsvN){const pv=bolsoServiciosPendiente();bsvN.textContent=!servicioBolsoActivo(ACTIVE_ID)?'Desde enero':(pv>0?'Pdte '+fmtSaldo(pv):'Luz + Agua');}
   const bfmN=document.getElementById('bbva-tile-fmutuo-note');if(bfmN){const fmPend=fondoMutuoPendientes(ACTIVE_ID).reduce((s,x)=>s+x.a,0);bfmN.textContent=fmPend>0?fmtSaldo(fmPend)+' pdte.':'';}
@@ -900,7 +901,7 @@ function updTile(){
   const pmIb=document.getElementById('pm-ibkr');if(pmIb)pmIb.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
   renderCatDonut();
 }
-const CAT_DONUT_PALETTE={'Mercado':'#F5A623','Baby J.A.':'#0A84FF','Deporte':'#30D158','Salud':'#EF4444','Casa':'#BF5AF2','Trabajo':'#06B6D4','Carro/Moto':'#FF9F0A','Remesas':'#EC4899','Compartir Familiar':'#FF375F','Vacaciones':'#14B8A6','Personales':'#A78BFA','Ahorro':'#10B981','Adicionales':'#9CA3AF','Fondo Emergencia':'#30D158'};
+const CAT_DONUT_PALETTE={'Mercado':'#F5A623','Baby J.A.':'#0A84FF','Deporte':'#30D158','Salud':'#EF4444','Casa':'#BF5AF2','Trabajo':'#06B6D4','Carro/Moto':'#FF9F0A','Remesas':'#EC4899','Compartir Familiar':'#FF375F','Variables Familiares':'#64D2FF','Vacaciones':'#14B8A6','Personales':'#A78BFA','Ahorro':'#10B981','Adicionales':'#9CA3AF','Fondo Emergencia':'#30D158'};
 function renderCatDonut(){
   const svg=document.getElementById('cat-donut');
   if(!svg)return;
@@ -2801,6 +2802,41 @@ function renderServiciosBolsoDetail(){
   html+='</div>';
   document.getElementById('fmov-c').innerHTML=html;
 }
+// v193 -- BOLSO VARIABLES FAMILIARES (dentro de BBVA, Jofre 2-dic): 150 EUR/mes (item "Variables Familiares" de la Previsión), acumulable y consumible.
+// Aportado = suma de los items "Variables Familiares" de enero al mes activo. Consumido = gastos con categoria Variables Familiares PAGADOS desde BBVA
+// (mismo criterio de gasto real que el resto de la app: movimientosVariablesDelMes). Saldo sin recorte. Reserva en BBVA = max(0,saldo): los gastos ya salen
+// de BBVA y bajan el saldo del bolso, asi que no se cuenta dos veces.
+const FAMILIARES_CAT='Variables Familiares';
+function bolsoFamiliaresActivo(id){return MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene');}
+function bolsoFamiliaresAsigMes(m){let s=0;['familiar','ahorro'].forEach(function(k){itemsForKey(k,m).forEach(function(x){if(/Variables Familiares/i.test(x.l)&&x.a>0)s+=x.a;});});return Math.round(s*100)/100;}
+function bolsoFamiliaresGastos(m){return movimientosVariablesDelMes(m).filter(function(x){return x.cat===FAMILIARES_CAT&&x.acc==='BBVA';});}
+function bolsoFamiliaresMeses(){const idx=MONTH_ORDER.indexOf(ACTIVE_ID);return MONTH_ORDER.filter(function(m,i){return i<=idx&&bolsoFamiliaresActivo(m);});}
+function bolsoFamiliaresAportado(){return Math.round(bolsoFamiliaresMeses().reduce(function(s,m){return s+bolsoFamiliaresAsigMes(m);},0)*100)/100;}
+function bolsoFamiliaresConsumido(){let s=0;bolsoFamiliaresMeses().forEach(function(m){bolsoFamiliaresGastos(m).forEach(function(g){s+=g.a;});});return Math.round(s*100)/100;}
+function bolsoFamiliaresSaldo(){return Math.round((bolsoFamiliaresAportado()-bolsoFamiliaresConsumido())*100)/100;}
+function bolsoFamiliaresLibre(){if(!bolsoFamiliaresMeses().length)return 0;return Math.max(0,bolsoFamiliaresSaldo());}
+function showFamiliaresBolsoDetail(){fmovLastFn='familiares';renderFamiliaresBolsoDetail();document.getElementById('fmov').style.display='block';}
+function renderFamiliaresBolsoDetail(){
+  const massielView=massielViewActive();
+  const aportado=bolsoFamiliaresAportado(),consumido=bolsoFamiliaresConsumido(),saldo=bolsoFamiliaresSaldo();
+  const mm=v=>SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':fmtE(v);
+  const box=(l,v,c)=>'<div style="flex:1;background:var(--s1);border-radius:10px;padding:9px"><div style="font-size:9px;color:var(--t3);margin-bottom:3px">'+l+'</div><div style="font-size:14px;font-weight:700;color:'+c+'">'+mm(v)+'</div></div>';
+  let html='<div style="padding:16px 16px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px"><div style="width:36px;height:36px;border-radius:10px;background:#64D2FF22;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-users" style="font-size:17px;color:#64D2FF"></i></div><div style="flex:1"><div style="font-size:15px;font-weight:700;color:var(--t1)">Familiares</div><div style="font-size:11px;color:var(--t2)">Variables Familiares · '+(massielView?'solo lectura':'dentro de BBVA')+'</div></div><button onclick="document.getElementById(&quot;fmov&quot;).style.display=&quot;none&quot;" style="background:var(--bd);border:none;border-radius:8px;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x" style="font-size:14px;color:var(--t2)"></i></button></div>';
+  html+='<div style="display:flex;gap:8px;padding:12px 16px">'+box('APORTADO',aportado,'var(--tl)')+box('CONSUMIDO',consumido,'var(--rd)')+box('SALDO',saldo,saldo<0?'var(--rd)':'#64D2FF')+'</div>';
+  html+='<div style="padding:0 16px 8px;font-size:10px;color:var(--t3)">Cuentan los gastos con categoría Variables Familiares pagados desde BBVA.</div>';
+  html+='<div style="padding:4px 16px 16px"><div style="font-size:9px;color:var(--t3);font-weight:700;letter-spacing:.07em;margin-bottom:6px">MOVIMIENTOS</div>';
+  const rowHTML=(dt,l,aStr,positive)=>'<div style="display:flex;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-size:9px;color:var(--t3);width:42px;flex-shrink:0;text-align:center">'+dt+'</div><div style="flex:1;font-size:12px;color:var(--t1)">'+l+'</div><div style="font-size:13px;font-weight:700;color:'+(positive?'var(--tl)':'var(--rd)')+'">'+(SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':aStr)+'</div></div>';
+  let rows='';
+  bolsoFamiliaresMeses().forEach(function(mid){
+    const nm=MONTHS[mid]?MONTHS[mid].name.slice(0,3):mid;
+    const asig=bolsoFamiliaresAsigMes(mid);
+    if(asig>0)rows+=rowHTML(nm,'Asignación Variables Familiares','+'+fmtE(asig),true);
+    bolsoFamiliaresGastos(mid).forEach(function(g){rows+=rowHTML(nm,g.l,'-'+fmtE(g.a),false);});
+  });
+  html+=rows||'<div style="padding:16px;text-align:center;color:var(--t3);font-size:12px">Rige desde enero de 2027</div>';
+  html+='</div>';
+  document.getElementById('fmov-c').innerHTML=html;
+}
 // v186 -- limpia el marcador feFin (ya no existe) de los items de Carro/Moto y su leyenda
 function migrarFeFinCarro(ov){ov.forEach(x=>{if(x&&x.feFin!=null){delete x.feFin;if(typeof x.d==='string')x.d=x.d.replace(' · cubierto con el Fondo Emergencia','').replace('sobrante de los 160 del FE','adicionales');}});}
 function recalcMonthTotals(id){
@@ -3488,7 +3524,7 @@ function isMassielRole(){return document.body.classList.contains('role-massiel')
 // fue exactamente el bug de v81 (Massiel pudo completar la tarea del Hotel
 // porque renderFondoMutuoMassiel todavia no usaba este criterio).
 function massielViewActive(){return isMassielRole()||(document.getElementById('p-m')?.classList.contains('on')||false);}
-const CATS_COLORS={'Mercado':'#30D158','Baby J.A.':'#FF375F','Deporte':'#0A84FF','Salud':'#FF453A','Casa':'#FF9F0A','Trabajo':'#BF5AF2','Carro/Moto':'#64D2FF','Remesas':'#FFD60A','Compartir Familiar':'#A855F7','Personales':'#EC4899','Ahorro':'#64D2FF','Adicionales':'#6B85A8','Fondo Emergencia':'#30D158'};
+const CATS_COLORS={'Mercado':'#30D158','Baby J.A.':'#FF375F','Deporte':'#0A84FF','Salud':'#FF453A','Casa':'#FF9F0A','Trabajo':'#BF5AF2','Carro/Moto':'#64D2FF','Remesas':'#FFD60A','Compartir Familiar':'#A855F7','Variables Familiares':'#64D2FF','Personales':'#EC4899','Ahorro':'#64D2FF','Adicionales':'#6B85A8','Fondo Emergencia':'#30D158'};
 function totalGastoMes(id){
   const d=MONTHS[id];if(!d)return 0;
   return (d.cats||[]).reduce((s,c)=>s+catAmt(c,id),0);
@@ -3923,7 +3959,7 @@ function categoriaSpendForMonth(id){
 // Registros SALEN de esa misma plata — no son un gasto aparte que se suma.
 // Por eso acá el fijo se muestra como presupuesto/comentario (como
 // "AHORRANDO ESTE MES"), y el total real de la categoría es solo Registros.
-const CATEGORIAS_POOL=['Mercado','Compartir Familiar'];
+const CATEGORIAS_POOL=['Mercado','Compartir Familiar','Variables Familiares'];
 // v52 — Categorías donde, a diferencia del resto (que son 55/45 o 50/50 de
 // TODA la categoría), ítems individuales pueden ser 100% de una sola persona
 // (Barbería/Uñas/Transporte -> Personales; Gimnasio -> Salud). Confirmado por
@@ -4058,7 +4094,7 @@ function categoriaGroupTotal(cat,id){
 // son 100% Jofre o sin regla de reparto -> quedan fuera de su vista.
 // Categorías con responsabilidad FIJA de Massiel -- siempre visibles, sin
 // excepción (confirmado por Jofre 18-ago-2026).
-const CATS_MASSIEL_VISIBLE=['Mercado','Baby J.A.','Casa','Compartir Familiar','Vacaciones','Ahorro'];
+const CATS_MASSIEL_VISIBLE=['Mercado','Baby J.A.','Casa','Compartir Familiar','Variables Familiares','Vacaciones','Ahorro'];
 function categoriasVisibles(){
   // No depende de quien esta logueado (Jofre puede entrar a la seccion de
   // Massiel para monitorear) -- depende de por donde se entro: si vino del
@@ -4458,7 +4494,7 @@ function renderPrevision(){
     return `<div style="margin-bottom:14px"><div class="tp" onclick="openMov('${id}')" style="border-color:${mc}55;padding:18px"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:10px;font-weight:700;color:${mc};letter-spacing:.07em;margin-bottom:6px">${m.name.toUpperCase()}</div><div style="font-size:32px;font-weight:800;color:var(--t1);line-height:1">${_totalTxt}</div></div><div style="text-align:right"><div style="display:inline-flex;align-items:center;gap:4px;background:${mc}18;border:1px solid ${mc}44;border-radius:8px;padding:5px 9px;margin-bottom:9px"><div style="width:6px;height:6px;border-radius:50%;background:${mc}"></div><span style="font-size:10px;font-weight:700;color:${mc}">${m.badge}</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;text-align:center"><div style="background:var(--bl2);border-radius:9px;padding:7px 9px"><div style="font-size:8px;color:var(--bl);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Jofre</div><div style="font-size:17px;font-weight:800;color:var(--bl)">${_jS}</div></div><div style="background:var(--pk2);border-radius:9px;padding:7px 9px"><div style="font-size:8px;color:var(--pk);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Massiel</div><div style="font-size:17px;font-weight:800;color:var(--pk)">${_mS}</div></div></div></div></div><div style="height:3px;border-radius:2px;background:var(--bd);overflow:hidden;margin-top:12px"><div class="bfl" style="width:80%;background:${mc}"></div></div></div></div>`;
   }).join('');
 }
-const CATS=['Mercado','Baby J.A.','Deporte','Salud','Casa','Trabajo','Carro/Moto','Remesas','Compartir Familiar','Vacaciones','Personales','Ahorro','Adicionales','Fondo Emergencia'];const CATS_EMOJI={'Mercado':'🛒','Baby J.A.':'👶','Deporte':'🏀','Salud':'🏥','Casa':'🏠','Trabajo':'💼','Carro/Moto':'🚗','Remesas':'💸','Compartir Familiar':'👪','Vacaciones':'🏖️','Personales':'🙋','Ahorro':'🏦','Adicionales':'➕','Fondo Emergencia':'🚨'};const CATS_INGRESO=['Trabajo','Ahorro','Adicionales'];function catRgba(hex,a){const h=hex.replace('#','');const r=parseInt(h.substring(0,2),16),g=parseInt(h.substring(2,4),16),b=parseInt(h.substring(4,6),16);return 'rgba('+r+','+g+','+b+','+a+')';}
+const CATS=['Mercado','Baby J.A.','Deporte','Salud','Casa','Trabajo','Carro/Moto','Remesas','Compartir Familiar','Variables Familiares','Vacaciones','Personales','Ahorro','Adicionales','Fondo Emergencia'];const CATS_EMOJI={'Mercado':'🛒','Baby J.A.':'👶','Deporte':'🏀','Salud':'🏥','Casa':'🏠','Trabajo':'💼','Carro/Moto':'🚗','Remesas':'💸','Compartir Familiar':'👪','Variables Familiares':'🎈','Vacaciones':'🏖️','Personales':'🙋','Ahorro':'🏦','Adicionales':'➕','Fondo Emergencia':'🚨'};const CATS_INGRESO=['Trabajo','Ahorro','Adicionales'];function catRgba(hex,a){const h=hex.replace('#','');const r=parseInt(h.substring(0,2),16),g=parseInt(h.substring(2,4),16),b=parseInt(h.substring(4,6),16);return 'rgba('+r+','+g+','+b+','+a+')';}
 const ACCOUNTS_LIST=[{id:'BBVA',n:'BBVA'},{id:'CAIXA',n:'Caixa'},{id:'TRJ',n:'TR Jofre'},{id:'TRJA',n:'My Box'},{id:'TRM',n:'TR Massiel'},{id:'IBKR',n:'IBKR'}];
 const CUOTAS_NUEVAS=[];const CUOTAS_FUTURAS=[];let reg={},regPath=[];
 function openReg(presetAcc){reg={type:'g',customDate:null,desc:'',amount:null,category:null,account:presetAcc||null,isCuota:null,cNum:null,cType:null,shared:null,caixaCard:null,mesInicio:null,cuotaMonto:null,cuotaMontos:[],cuotasIguales:null,cuotaCuentaDeduccion:null,tareaMes:null,tareaRule:null,_amtStr:'',_capGridOpen:false,_capDescOpen:false,step:'capture'};regPath=[];renderReg();document.getElementById('fov').style.display='flex';fovDragInit();}
