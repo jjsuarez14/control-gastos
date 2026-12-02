@@ -262,7 +262,7 @@ body.role-massiel #nb-i,body.role-massiel #nb-p,body.role-massiel #nb-h,body.rol
   </div>
   <div style="padding:5px 18px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <div class="ts" onclick="showA('TRM')"><div style="position:relative;z-index:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px"><div style="display:flex;align-items:center;gap:6px"><div style="width:22px;height:22px;border-radius:7px;background:#FF375F22;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-heart-handshake" style="font-size:12px;color:#FF375F"></i></div><div style="font-size:10px;font-weight:700;color:#FF375F;letter-spacing:.04em">TR MASSIEL</div></div><i class="ti ti-chevron-right" style="font-size:12px;color:var(--t3)"></i></div><div style="font-family:var(--fd);font-size:24px;font-weight:800;color:var(--t1);line-height:1" id="d-trm">€0,10</div><div style="font-size:10px;color:var(--t2);margin-top:5px">Mercado</div></div></div>
-    <div class="ts" onclick="showA('CAIXA')"><div style="position:relative;z-index:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px"><div style="display:flex;align-items:center;gap:6px"><div style="width:22px;height:22px;border-radius:7px;background:#FF9F0A22;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-credit-card" style="font-size:12px;color:#FF9F0A"></i></div><div style="font-size:10px;font-weight:700;color:#FF9F0A;letter-spacing:.04em">CAIXA</div></div><i class="ti ti-chevron-right" style="font-size:12px;color:var(--t3)"></i></div><div style="font-family:var(--fd);font-size:24px;font-weight:800;color:var(--t1);line-height:1" id="d-caixa">€4,14</div><div style="font-size:9px;margin-top:3px"><span id="d-caixa-disp">✓ Cuadra</span></div><div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center"><span style="font-size:9px;color:var(--t3)">Disp. TDC</span><span id="d-caixa-tarjeta" style="font-size:13px;font-weight:700;color:var(--or)">€391,53</span></div><div style="margin-top:4px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:9px;color:var(--t3)">My Box</span><span id="d-caixa-mybox" style="font-size:13px;font-weight:700;color:#30D158">€0,00</span></div></div></div>
+    <div class="ts" onclick="showA('CAIXA')"><div style="position:relative;z-index:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px"><div style="display:flex;align-items:center;gap:6px"><div style="width:22px;height:22px;border-radius:7px;background:#FF9F0A22;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-credit-card" style="font-size:12px;color:#FF9F0A"></i></div><div style="font-size:10px;font-weight:700;color:#FF9F0A;letter-spacing:.04em">CAIXA</div></div><i class="ti ti-chevron-right" style="font-size:12px;color:var(--t3)"></i></div><div style="font-family:var(--fd);font-size:24px;font-weight:800;color:var(--t1);line-height:1" id="d-caixa">€4,14</div><div style="margin-top:4px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:9px;color:var(--t3)">My Box</span><span id="d-caixa-mybox" style="font-size:13px;font-weight:700;color:#30D158">€0,00</span></div></div></div>
   </div>
   <div style="padding:6px 18px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <div class="ts" onclick="showA('TRJ')"><div style="position:relative;z-index:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div style="display:flex;align-items:center;gap:6px"><div style="width:22px;height:22px;border-radius:7px;background:#BF5AF222;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-users-group" style="font-size:12px;color:#BF5AF2"></i></div><div style="font-size:10px;font-weight:700;color:#BF5AF2;letter-spacing:.04em">VACACIONES</div></div><i class="ti ti-chevron-right" style="font-size:12px;color:var(--t3)"></i></div><div style="font-family:var(--fd);font-size:23px;font-weight:800;color:var(--t1);line-height:1" id="d-trj">€0,00</div><div style="font-size:11px;color:var(--t2);margin-top:5px">TR - Jofre</div></div></div>
@@ -852,14 +852,8 @@ function updTile(){
   const b=document.getElementById('bbva-tile-bal');
   if(b){if(SALDOS_OCULTOS){b.innerHTML='\u2022\u2022\u2022\u2022';}else{const s=fmtE(BAL.BBVA).replace('€','').split(',');b.innerHTML='€'+s[0]+'<span style="font-size:18px;font-weight:500">,'+s[1]+'</span>';}}
   const c=document.getElementById('d-caixa');if(c)c.textContent=fmtSaldo(BAL.CAIXA);
-  // Caixa (destino de fondeo): Disponible incluye el fondeo entrante pendiente
-  // ("Enviar a Caixa" aún no done) — el dinero viene en camino, no debe dar
-  // negativo falso. Fórmula unificada disponibleCuenta.
-  const caixaPend=caixaPendienteList().reduce((s,x)=>s+x.a,0);
-  const cDisp=disponibleCuenta('CAIXA');
-  const cd=document.getElementById('d-caixa-disp');if(cd){const rC=Math.round(cDisp*100)/100; if(Math.abs(rC)<0.02){cd.textContent='✓ Cuadra';cd.style.color='var(--tl)';}else if(rC>0){cd.textContent='⚠ Sobra '+fmtSaldo(rC);cd.style.color='var(--or)';}else{cd.textContent='⚠ Falta '+fmtSaldo(-rC);cd.style.color='var(--rd)';}}
   tdcSincronizar(); // v179: el cupo se deriva del libro, no se confia en el escalar
-  const ct=document.getElementById('d-caixa-tarjeta');if(ct)ct.textContent=fmtSaldo(CAIXA_TDC.disponible); const mbx=document.getElementById('d-caixa-mybox');if(mbx)mbx.textContent=fmtSaldo(BAL.TRJA);
+  const mbx=document.getElementById('d-caixa-mybox');if(mbx)mbx.textContent=fmtSaldo(BAL.TRJA);
   const ef=document.getElementById('d-efectivo');if(ef)ef.textContent=fmtSaldo(BAL.EFECTIVO);
   // v157 -- Efectivo tambien muestra su Disponible real (saldo - gastos en efectivo pendientes + retiro en camino),
   // con la misma formula unica que el resto de cuentas: negativo (rojo) si lo retirado no alcanza para lo que falta pagar.
@@ -893,9 +887,8 @@ function updTile(){
   const bp=document.getElementById('bbva-pendiente');if(bp)bp.textContent=fmtSaldo(bbvaPend);
   const bfm=document.getElementById('bbva-tile-fmutuo');if(bfm)bfm.textContent=fmtSaldo(fondoMutuoDisponible(ACTIVE_ID));
     const bfa=document.getElementById('bbva-tile-fam');if(bfa){const fa=bolsoFamiliaresSaldo();bfa.textContent=fmtSaldo(fa);bfa.style.color=colorSaldo(fa,'var(--rd)','#64D2FF');}
-    const bfaN=document.getElementById('bbva-tile-fam-note');if(bfaN)bfaN.textContent=!bolsoFamiliaresActivo(ACTIVE_ID)?'Desde enero':'Variables';
     const bsv=document.getElementById('bbva-tile-svc');if(bsv){const sv=bolsoServiciosSaldo();bsv.textContent=fmtSaldo(sv);bsv.style.color=colorSaldo(sv,'var(--rd)','#FFD60A');}
-    const bsvN=document.getElementById('bbva-tile-svc-note');if(bsvN){const pv=bolsoServiciosPendiente();bsvN.textContent=!servicioBolsoActivo(ACTIVE_ID)?'Desde enero':(pv>0?'Pdte '+fmtSaldo(pv):'Luz + Agua');}
+    const bsvN=document.getElementById('bbva-tile-svc-note');if(bsvN){const pv=bolsoServiciosPendiente();bsvN.textContent=pv>0?'Pdte '+fmtSaldo(pv):'';}
   const bfmN=document.getElementById('bbva-tile-fmutuo-note');if(bfmN){const fmPend=fondoMutuoPendientes(ACTIVE_ID).reduce((s,x)=>s+x.a,0);bfmN.textContent=fmPend>0?fmtSaldo(fmPend)+' pdte.':'';}
   const ib=document.getElementById('d-ibkr');if(ib)ib.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
   const pmIb=document.getElementById('pm-ibkr');if(pmIb)pmIb.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
@@ -2803,13 +2796,13 @@ function renderServiciosBolsoDetail(){
   document.getElementById('fmov-c').innerHTML=html;
 }
 // v193 -- BOLSO VARIABLES FAMILIARES (dentro de BBVA, Jofre 2-dic): 150 EUR/mes (item "Variables Familiares" de la Previsión), acumulable y consumible.
-// Aportado = suma de los items "Variables Familiares" de enero al mes activo. Consumido = gastos con categoria Variables Familiares PAGADOS desde BBVA
-// (mismo criterio de gasto real que el resto de la app: movimientosVariablesDelMes). Saldo sin recorte. Reserva en BBVA = max(0,saldo): los gastos ya salen
+// Aportado = suma de los items "Variables Familiares" de enero al mes activo. Consumido = gastos registrados con el boton "Registrar gasto" del bolso (marca fondo:'familiares', v194)
+// y pagados desde BBVA (mismo criterio de gasto real que el resto de la app: movimientosVariablesDelMes). La categoria del gasto (Variables Familiares) es solo de reporte. Saldo sin recorte. Reserva en BBVA = max(0,saldo): los gastos ya salen
 // de BBVA y bajan el saldo del bolso, asi que no se cuenta dos veces.
 const FAMILIARES_CAT='Variables Familiares';
 function bolsoFamiliaresActivo(id){return MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene');}
 function bolsoFamiliaresAsigMes(m){let s=0;['familiar','ahorro'].forEach(function(k){itemsForKey(k,m).forEach(function(x){if(/Variables Familiares/i.test(x.l)&&x.a>0)s+=x.a;});});return Math.round(s*100)/100;}
-function bolsoFamiliaresGastos(m){return movimientosVariablesDelMes(m).filter(function(x){return x.cat===FAMILIARES_CAT&&x.acc==='BBVA';});}
+function bolsoFamiliaresGastos(m){return movimientosVariablesDelMes(m).filter(function(x){return x.fondo==='familiares'&&x.acc==='BBVA';});}
 function bolsoFamiliaresMeses(){const idx=MONTH_ORDER.indexOf(ACTIVE_ID);return MONTH_ORDER.filter(function(m,i){return i<=idx&&bolsoFamiliaresActivo(m);});}
 function bolsoFamiliaresAportado(){return Math.round(bolsoFamiliaresMeses().reduce(function(s,m){return s+bolsoFamiliaresAsigMes(m);},0)*100)/100;}
 function bolsoFamiliaresConsumido(){let s=0;bolsoFamiliaresMeses().forEach(function(m){bolsoFamiliaresGastos(m).forEach(function(g){s+=g.a;});});return Math.round(s*100)/100;}
@@ -2823,7 +2816,7 @@ function renderFamiliaresBolsoDetail(){
   const box=(l,v,c)=>'<div style="flex:1;background:var(--s1);border-radius:10px;padding:9px"><div style="font-size:9px;color:var(--t3);margin-bottom:3px">'+l+'</div><div style="font-size:14px;font-weight:700;color:'+c+'">'+mm(v)+'</div></div>';
   let html='<div style="padding:16px 16px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px"><div style="width:36px;height:36px;border-radius:10px;background:#64D2FF22;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-users" style="font-size:17px;color:#64D2FF"></i></div><div style="flex:1"><div style="font-size:15px;font-weight:700;color:var(--t1)">Familiares</div><div style="font-size:11px;color:var(--t2)">Variables Familiares · '+(massielView?'solo lectura':'dentro de BBVA')+'</div></div><button onclick="document.getElementById(&quot;fmov&quot;).style.display=&quot;none&quot;" style="background:var(--bd);border:none;border-radius:8px;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center"><i class="ti ti-x" style="font-size:14px;color:var(--t2)"></i></button></div>';
   html+='<div style="display:flex;gap:8px;padding:12px 16px">'+box('APORTADO',aportado,'var(--tl)')+box('CONSUMIDO',consumido,'var(--rd)')+box('SALDO',saldo,saldo<0?'var(--rd)':'#64D2FF')+'</div>';
-  html+='<div style="padding:0 16px 8px;font-size:10px;color:var(--t3)">Cuentan los gastos con categoría Variables Familiares pagados desde BBVA.</div>';
+  html+='<div style="padding:0 16px 8px;font-size:10px;color:var(--t3)">Cuentan los gastos registrados desde este bolso y pagados desde BBVA.</div>';
   html+='<div style="padding:4px 16px 16px"><div style="font-size:9px;color:var(--t3);font-weight:700;letter-spacing:.07em;margin-bottom:6px">MOVIMIENTOS</div>';
   const rowHTML=(dt,l,aStr,positive)=>'<div style="display:flex;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-size:9px;color:var(--t3);width:42px;flex-shrink:0;text-align:center">'+dt+'</div><div style="flex:1;font-size:12px;color:var(--t1)">'+l+'</div><div style="font-size:13px;font-weight:700;color:'+(positive?'var(--tl)':'var(--rd)')+'">'+(SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':aStr)+'</div></div>';
   let rows='';
@@ -2834,6 +2827,7 @@ function renderFamiliaresBolsoDetail(){
     bolsoFamiliaresGastos(mid).forEach(function(g){rows+=rowHTML(nm,g.l,'-'+fmtE(g.a),false);});
   });
   html+=rows||'<div style="padding:16px;text-align:center;color:var(--t3);font-size:12px">Rige desde enero de 2027</div>';
+  if(!massielView)html+='<div style="padding:8px 16px 16px"><button class="btng" onclick="document.getElementById(\'fmov\').style.display=\'none\';openReg(\'BBVA\');reg.fondoFamiliares=true;reg.category=\'Variables Familiares\';renderReg();">+ Registrar gasto</button></div>';
   html+='</div>';
   document.getElementById('fmov-c').innerHTML=html;
 }
@@ -3936,7 +3930,7 @@ function movimientosVariablesDelMes(id){
       // normal: signo positivo. Se usa el valor absoluto del importe y se le
       // asigna el signo según sea devolución o no.
       const abs=Math.round(Math.abs(moneyFromStr(mv.a))*100)/100;
-      out.push({l:mv.l,a:devol?-abs:abs,cat,acc,group:mv.group});
+      out.push({l:mv.l,a:devol?-abs:abs,cat,acc,group:mv.group,fondo:mv.fondo});
     });
   });
   return out;
@@ -4647,6 +4641,7 @@ function renderRegSummary(){
   else{rows.push(['Monto',fmtE(reg.amount)]);}
   rows.push(['Categoría',reg.category]);rows.push(['Cuenta pago',accName]);
   if(reg.fondoEmergencia)rows.push(['Origen del dinero','Fondo de Emergencia (se descuenta del fondo)']);
+  if(reg.fondoFamiliares)rows.push(['Origen del dinero','Variables Familiares (se descuenta del bolso)']);
   if(reg.group){rows.push(['Responsabilidad',{jofre:'Solo Jofre',massiel:'Solo Massiel',compartida:'Compartido'}[reg.group]||reg.group]);}
   if(reg.isCuota){rows.push(['Modalidad',reg.cType==='tdcFrac'?'Fraccionado en TDC Caixa':(reg.cType==='frac'?'Fraccionado con pago hoy':'Aplazado fin de mes')]);rows.push(['Responsabilidad',reg.shared?'Compartido · 50/50':'Solo Jofre']);if(reg.cType!=='aplazado'){rows.push(['Cuotas cobran en',cuotaCuenta]);if(reg.mesInicio)rows.push(['Inician en',MONTHS[reg.mesInicio]?MONTHS[reg.mesInicio].name:'—']);}}
   return `<div style="font-size:10px;color:var(--t3);font-weight:700;letter-spacing:.07em;margin-bottom:10px">CONFIRMAR</div>`+rows.map(r=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--bd)"><div style="font-size:12px;color:var(--t2)">${r[0]}</div><div style="font-size:12px;color:var(--t1);font-weight:600;text-align:right">${r[1]}</div></div>`).join('');
@@ -4740,7 +4735,7 @@ function regDateISO(d){d=d||reg.customDate||new Date();return d.getFullYear()+'-
     // tareas atrasadas de otros meses -- cada tarea debe quedar cerrada en
     // el mes al que pertenece. Vuelve al comportamiento simple: siempre
     // mesId:ACTIVE_ID, sin preguntar.
-    regMov(reg.account,label,reg.amount,false,reg.category,reg.group,null,reg.fondoEmergencia?'emergencia':undefined);
+    regMov(reg.account,label,reg.amount,false,reg.category,reg.group,null,reg.fondoEmergencia?'emergencia':(reg.fondoFamiliares?'familiares':undefined));
   }
   else if(reg.cType==='tdcFrac'){
     // v147 -- comportamiento 1. La compra NO mueve caja ni cuenta como gasto hoy: solo bloquea
