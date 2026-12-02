@@ -2097,7 +2097,7 @@ function buildMonthPagos(id){
   // (igual que Fondo Mutuo/Fondo Emergencia).
   const vac=ahorroItems.find(x=>x.key==='vacaciones');
   if(vac&&vac.a>0){if(vacacionesVanATRJ(id))trjSum+=vac.a;else trjaSum+=vac.a;}
-  const inv=ahorroItems.find(x=>/Inversión/.test(x.l));
+  const inv=ahorroItems.find(x=>/Inversión|Piso/.test(x.l));
   if(inv&&inv.a>0)pushDirect('Enviar a IBKR','IBKR',inv.a,{cat:'enviar',src:'BBVA'}); {const feT=ahorroItems.find(x=>x.key==='emergencia'); if(feT&&feT.a>0&&MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene'))pushDirect('Enviar a TR J.A. · Fondo de Emergencia','TRJAFE',feT.a,{cat:'enviar',src:'BBVA',traspasoFE:true});} // v184: destino IBKR, origen BBVA (antes acc:'BBVA' => movimiento BBVA->BBVA de neto 0: el saldo de BBVA quedaba inflado)
   {const mb=myBoxMensual(id);if(mb>0&&!removedSet.has(p+'mybox')){caixaSum+=mb;list.push({id:p+'mybox',l:'My Box Jubilación',acc:'CAIXA',amt:mb,cat:'gasto',done:false,dest:'TRJA',sistema:true});}}
   if(caixaSum>0)list.unshift({id:p+'eac-cb',l:'Enviar a Caixa',acc:'CAIXA',src:'BBVA',amt:Math.round(caixaSum*100)/100,cat:'enviar',done:false,gasolinaAporte:gasSum>0?Math.round(gasSum*100)/100:undefined});
@@ -2130,7 +2130,7 @@ function ensureMonthDefined(id){
   const meta=monthMeta(id);
   const yr=String(monthYear(id));   // v153: del ID, no hardcodeado
   const svc=Math.round(sumServicios(id)*100)/100;
-  const arr=867,mrc=750,rem=190;
+  const arr=867,mrc=esDesde2027(id)?780:750,rem=190;
   const ahoTarget=ahorroTargetFor(id);
   DET_MONTH_OVERRIDES.ahorro=DET_MONTH_OVERRIDES.ahorro||{};
   DET_MONTH_OVERRIDES.ahorro[id]=ahorroItemsFromSplit(ahoTarget,id);
@@ -2290,7 +2290,7 @@ function aplicarReglasDesde(key,monthId,list,soloEstructura){
     // v148 -- FIX DE RAIZ: 'set' ("A partir de aquí") tambien debe llegar a los meses YA materializados
     // (antes se saltaba todos los overrides: Limpieza 72 en oct/nov y 30 en dic). Solo respeta los
     // ajustes puntuales explicitos (man:true, ver applyItemEdit 'solo').
-    else if(r.op==='set'&&(!soloEstructura||(j>-1&&list[j].man!==true))){if(j>-1){if(r.a!=null){list[j].a=r.a;list[j].est=false;svcConfirmaD(list[j]);}if(r.l)list[j].l=r.l;if(r.efInc!=null)list[j].efInc=r.efInc;}}
+    else if(r.op==='set'&&(!soloEstructura||(j>-1&&list[j].man!==true))){if(j>-1){if(r.a!=null){list[j].a=r.a;list[j].est=false;svcConfirmaD(list[j]);}if(r.l)list[j].l=r.l;if(r.efInc!=null)list[j].efInc=r.efInc;if(r.sp!==undefined){if(r.sp===null)delete list[j].personalSplit;else list[j].personalSplit=r.sp;}if(r.d)list[j].d=r.d;}}
   });
   return list;
 }
@@ -2510,7 +2510,7 @@ const DET_MONTH_OVERRIDES={
 // se queda 100% en BBVA, igual que Fondo Mutuo (sin transferencia real, ver
 // buildMonthPagos/fondoEmergenciaEntradas).
 function ahorroSplit(total,id){
-  if(id==='oct')return{emergencia:0,fondoMutuo:total,vacaciones:0,inversion:0};
+  if(id==='oct')return{emergencia:0,fondoMutuo:total,vacaciones:0,inversion:0}; if(esDesde2027(id)){ /* v196 -- Familiar: Ahorro (FE 220 + Piso 110) y Apartados (Vacaciones 110 + Fondo Mutuo 110 + Variables Familiares 150) = 700; si el total se ajusta, reparto proporcional */ const r=function(w){return Math.round(total*w/700*100)/100;}; const emergencia=r(220),piso=r(110),vacaciones=r(110),fondoMutuo=r(110); const variables=Math.round((total-emergencia-piso-vacaciones-fondoMutuo)*100)/100; return{emergencia,fondoMutuo,vacaciones,piso,variables}; }
   const emergencia=Math.round(total*0.4*100)/100;
   const fondoMutuo=Math.round(total*0.2*100)/100;
   const vacaciones=Math.round(total*0.2*100)/100;
@@ -2519,7 +2519,7 @@ function ahorroSplit(total,id){
 }
 function ahorroItemsFromSplit(total,id){
   const s=ahorroSplit(total,id);
-  const items=[];
+  const items=[]; if(esDesde2027(id)){ /* v196 -- orden: Ahorro (FE, Piso) y Apartados (Vacaciones, Fondo Mutuo, Variables Familiares) */ if(s.emergencia>0)items.push({id:'aho-emerg-'+id,l:'Fondo Emergencia',a:s.emergencia,d:'TR J.A. · Ahorro (no se gasta)',key:'emergencia'}); if(s.piso>0)items.push({id:'aho-piso-'+id,l:'Piso',a:s.piso,d:'IBKR · Ahorro (no se gasta)'}); if(s.vacaciones>0)items.push({id:'aho-vac-'+id,l:'Vacaciones',a:s.vacaciones,d:'Vacaciones · Apartado',key:'vacaciones'}); if(s.fondoMutuo>0)items.push({id:'aho-fmutuo-'+id,l:'Fondo Mutuo',a:s.fondoMutuo,d:'BBVA · Apartado'}); if(s.variables>0)items.push({id:'aho-vf-'+id,l:'Variables Familiares',a:s.variables,d:'BBVA · Apartado (bolso Familiares)'}); return items; }
   if(s.emergencia>0)items.push({id:'aho-emerg-'+id,l:'Fondo Emergencia',a:s.emergencia,d:'BBVA · 40% del reparto',key:'emergencia'});
   if(s.fondoMutuo>0)items.push({id:'aho-fmutuo-'+id,l:'Fondo Mutuo',a:s.fondoMutuo,d:'BBVA · 20% del reparto'});
   if(s.vacaciones>0)items.push({id:'aho-vac-'+id,l:'Vacaciones',a:s.vacaciones,d:'Vacaciones · 20% del reparto',key:'vacaciones'});
@@ -2528,7 +2528,7 @@ function ahorroItemsFromSplit(total,id){
 }
 function ahorroTargetFor(id){
   if(id==='oct')return 400; // excepción confirmada por Jofre
-  if(esDesde2027(id))return 550; // v182: 400 + 150 que dejan de ir a Carro/Moto desde ene-2027 (Jofre 23-nov-2026)
+  if(esDesde2027(id))return 700; // v196 -- Familiar (antes 550) // v182: 400 + 150 que dejan de ir a Carro/Moto desde ene-2027 (Jofre 23-nov-2026)
   return 400; // v151: Jofre 3-oct-2026 -- se mantiene en 400 desde noviembre HASTA NUEVO AVISO (no subir a 500). Reparto 40/20/20/20.
 }
 function itemsForKey(key,id){
@@ -2548,7 +2548,7 @@ function itemsForKey(key,id){
     // la plantilla base aquí duplicaría fondos. Se mantiene 100% autoritativo.
     if(ov){
       // v182 -- FIX RAIZ: los meses ya materializados (ene-2027+) conservaban el reparto de 400. Si el override es 100% derivado del reparto (sin ajustes manuales) y su total no cuadra con el objetivo del mes, se regenera.
-      if(esDesde2027(id)&&ov.length&&ov.every(x=>/^aho-(emerg|fmutuo|vac|inv)-/.test(x.id||'')&&!x.man)){
+      if(esDesde2027(id)&&ov.length&&ov.every(x=>/^aho-(emerg|fmutuo|vac|inv|piso|vf)-/.test(x.id||'')&&!x.man)){
         const t=ahorroTargetFor(id);
         if(Math.abs(ov.reduce((a,x)=>a+(x.a||0),0)-t)>0.005){ov.length=0;ahorroItemsFromSplit(t,id).forEach(x=>ov.push(x));}
       }
@@ -2830,7 +2830,7 @@ function recalcMonthTotals(id){
   // Refrescar c.a de cada categoría desde su detalle real (efecto secundario
   // que otras vistas esperan) — el reparto en sí ya no se calcula acá.
   m.cats.forEach(c=>{const key=keyMap[c.id];if(key)c.a=(key==='servicios'?itemsAporteServicios(id):itemsForKey(key,id)).reduce((s,x)=>s+x.a,0);});
-  m.cats.forEach(c=>{if(c.id===id+'-svc')c.confirmed=svcConfirmado(id);if(c.id===id+'-col'&&itemsForKey('colegio',id).some(x=>x.est===true))c.confirmed=false;});   // v148 / v158
+  m.cats.forEach(c=>{if(c.id===id+'-aho'&&esDesde2027(id))c.l='Familiar';}); /* v196 */ m.cats.forEach(c=>{if(c.id===id+'-svc')c.confirmed=svcConfirmado(id);if(c.id===id+'-col'&&itemsForKey('colegio',id).some(x=>x.est===true))c.confirmed=false;});   // v148 / v158
   // Reparto desde la fuente única (v26): mismo número que aporteTotales.
   const r=repartoMes(id);
   const jofre=r.jofre, massiel=r.massiel;
@@ -3686,10 +3686,10 @@ function categoriaFijosDetalle(cat,id,forzarPlan){
       // dinero: aparecía adentro de "Ahorro" Y de nuevo como su propia
       // tarjeta. Confirmado por Jofre 20-ago-2026 -- se elimina el plegado.
       itemsForKey('ahorro',id).forEach(x=>{
-        if(x.key==='vacaciones'||/Renting|Fondo Mutuo/i.test(x.l)||!(x.a>0))return;
+        if(x.key==='vacaciones'||/Renting|Fondo Mutuo|Variables Familiares/i.test(x.l)||!(x.a>0))return;
         let hecho=false;
         if(/Fondo Emergencia/i.test(x.l))hecho=true; // v97 -- vive en BBVA, disponible de inmediato (igual que Fondo Mutuo), ya no depende de una tarea "Enviar"
-        else if(/Inversión|Inversion|IBKR|Bolsa|Hipoteca/i.test(x.l))hecho=tareaEnviarDone(id,/IBKR/i);
+        else if(/Inversión|Inversion|IBKR|Bolsa|Hipoteca|Piso/i.test(x.l))hecho=tareaEnviarDone(id,/IBKR/i);
         else hecho=tareaEnviarDone(id,new RegExp(x.l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));
         if(hecho)out.push({l:x.l,a:x.a,drill:null});
       });
@@ -3779,7 +3779,7 @@ function categoriaFijosDetalle(cat,id,forzarPlan){
     // v59 -- igual que en meses reales: no se pliega Carro/Moto ni Compartir
     // Familiar acá, quedan como categorías propias (ver D8).
     itemsForKey('ahorro',id).forEach(x=>{
-      if(x.key==='vacaciones'||/Renting|Fondo Mutuo/i.test(x.l)||!(x.a>0))return;
+      if(x.key==='vacaciones'||/Renting|Fondo Mutuo|Variables Familiares/i.test(x.l)||!(x.a>0))return;
       out.push({l:x.l,a:x.a,drill:null});
     });
   }else if(cat==='Personales'){
