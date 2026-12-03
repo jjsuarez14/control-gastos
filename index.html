@@ -736,7 +736,11 @@ function derivarSaldosDesdeMovs(bal,movs,cierre,activeId,order){
     let corte=Infinity;
     CUENTAS_VALIDAS.forEach(acc=>{(movs[acc]||[]).forEach(mv=>{if(mv&&mv.mesId===activeId){const t=tsDe(mv.id);if(t&&t<corte)corte=t;}});});
     CUENTAS_VALIDAS.forEach(acc=>{
-      if(typeof ci[acc]!=='number'||!Array.isArray(movs[acc]))return;
+      // v199 -- FIX RAIZ (3-dic-2026): una cuenta que no figura en el cierre del mes previo (TRJAFE nacio en dic; el cierre de nov se hizo antes de que existiera)
+      // quedaba EXENTA de esta derivacion: su BAL solo se movia por deltas y un guardado duplicado la triplico (715,17 contra 238,39 de sus movimientos), sin que
+      // nada lo corrigiera. Ahora parte de la MISMA apertura que usa auditarCuenta (cierre previo, o SALDO_APERTURA) y se deriva igual que las demas.
+      const apertura=(typeof ci[acc]==='number')?ci[acc]:((typeof SALDO_APERTURA[acc]==='number')?SALDO_APERTURA[acc]:null);
+      if(apertura===null||!Array.isArray(movs[acc]))return;
       let neto=0;
       movs[acc].forEach(mv=>{
         if(!mv||esMovNoCaja(mv))return;
@@ -744,7 +748,7 @@ function derivarSaldosDesdeMovs(bal,movs,cierre,activeId,order){
         if(!cuenta&&mv.mesId){const mi=ord.indexOf(mv.mesId);if(mi>=0&&mi<idx){const t=tsDe(mv.id);if(t&&t>corte)cuenta=true;}}
         if(cuenta)neto+=parseEuro(mv.a);
       });
-      const esp=Math.round((ci[acc]+neto)*100)/100;const act=Math.round((bal[acc]||0)*100)/100;
+      const esp=Math.round((apertura+neto)*100)/100;const act=Math.round((bal[acc]||0)*100)/100;
       if(isFinite(esp)&&Math.abs(esp-act)>=0.005){cambios.push({acc:acc,antes:act,despues:esp});bal[acc]=esp;}
     });
   }catch(e){console.error('[v170] derivarSaldosDesdeMovs',e);}
@@ -849,7 +853,11 @@ function maybeShowPreInicio(){
   const g=document.getElementById('pre-greeting');if(g)g.textContent=(hr<12?'Buenos d\u00edas,':hr<20?'Buenas tardes,':'Buenas noches,');
   pre.style.display='flex';
 }
+/* v199 -- UNA sola fuente para los saldos de los tiles: el Inicio de Jofre y la vista de Massiel leen exactamente lo mismo (antes cada vista tenia su propia
+   formula y podian divergir: FE = BAL.TRJAFE en uno y TRJAFE + reserva en BBVA en el otro). */
+function saldosTiles(){return {vac:BAL.TRJ,fe:fondoEmergenciaSaldoReal(),fm:fondoMutuoDisponible(ACTIVE_ID),merc:BAL.TRM,fam:bolsoFamiliaresSaldo(),ibkr:BAL.IBKR};}
 function updTile(){
+  const ST=saldosTiles();
   const b=document.getElementById('bbva-tile-bal');
   if(b){if(SALDOS_OCULTOS){b.innerHTML='\u2022\u2022\u2022\u2022';}else{const s=fmtE(BAL.BBVA).replace('€','').split(',');b.innerHTML='€'+s[0]+'<span style="font-size:18px;font-weight:500">,'+s[1]+'</span>';}}
   const c=document.getElementById('d-caixa');if(c)c.textContent=fmtSaldo(BAL.CAIXA);
@@ -860,7 +868,7 @@ function updTile(){
   // con la misma formula unica que el resto de cuentas: negativo (rojo) si lo retirado no alcanza para lo que falta pagar.
   const efDispV=disponibleCuenta('EFECTIVO');const efDispEl=document.getElementById('d-efectivo-disp');
   if(efDispEl){efDispEl.textContent=fmtSaldo(efDispV);efDispEl.style.color=colorSaldo(efDispV,'var(--rd)','var(--tl)');}
-  const j=document.getElementById('d-trj');if(j)j.textContent=fmtSaldo(BAL.TRJ);
+  const j=document.getElementById('d-trj');if(j)j.textContent=fmtSaldo(ST.vac);
   const trjPend=trjPendienteList().reduce((s,x)=>s+x.a,0);
   // v67 -- Fondo Mutuo se redirigió a BBVA (ver fondoMutuoDisponible /
   // bbva-tile-fmutuo más abajo), ya no se muestra bajo TR Jofre.
@@ -873,12 +881,12 @@ function updTile(){
     const trjDisp=disponibleCuenta('TRJ');
     jpend.parentElement.style.color=SALDOS_OCULTOS?'var(--t3)':(trjPend<=0?'var(--t3)':(trjDisp<0?'var(--rd)':'var(--or)'));
   }
-  const ja=document.getElementById('d-trja');if(ja)ja.textContent=fmtSaldo(BAL.TRJA);const jafe=document.getElementById('d-trjafe');if(jafe)jafe.textContent=fmtSaldo(BAL.TRJAFE);
-  const m=document.getElementById('d-trm');if(m)m.textContent=fmtSaldo(BAL.TRM);
-  const pmT=document.getElementById('pm-trm');if(pmT)pmT.textContent=fmtSaldo(BAL.TRM);
-  const pmVac=document.getElementById('pm-vac');if(pmVac)pmVac.textContent=fmtSaldo(BAL.TRJ);
-  const pmFm=document.getElementById('pm-fmutuo');if(pmFm)pmFm.textContent=fmtSaldo(fondoMutuoDisponible(ACTIVE_ID));
-    const pmFe=document.getElementById('pm-femerg');if(pmFe)pmFe.textContent=fmtSaldo(fondoEmergenciaSaldoReal()); const pmFam=document.getElementById('pm-fam');if(pmFam)pmFam.textContent=fmtSaldo(bolsoFamiliaresSaldo()); /* v197 */
+  const ja=document.getElementById('d-trja');if(ja)ja.textContent=fmtSaldo(BAL.TRJA);const jafe=document.getElementById('d-trjafe');if(jafe)jafe.textContent=fmtSaldo(ST.fe);
+  const m=document.getElementById('d-trm');if(m)m.textContent=fmtSaldo(ST.merc);
+  const pmT=document.getElementById('pm-trm');if(pmT)pmT.textContent=fmtSaldo(ST.merc);
+  const pmVac=document.getElementById('pm-vac');if(pmVac)pmVac.textContent=fmtSaldo(ST.vac);
+  const pmFm=document.getElementById('pm-fmutuo');if(pmFm)pmFm.textContent=fmtSaldo(ST.fm);
+    const pmFe=document.getElementById('pm-femerg');if(pmFe)pmFe.textContent=fmtSaldo(ST.fe); const pmFam=document.getElementById('pm-fam');if(pmFam)pmFam.textContent=fmtSaldo(ST.fam); /* v197 */
   // BBVA: Disponible con la fórmula unificada (fondeos que salen restan, gastos
   // propios restan). "Pdte." = lo que reserva de BBVA (gastos BBVA + fondeos que
   // salen + retiros) — coincide con bbvaPendienteList, que ya suma justo eso.
@@ -886,13 +894,13 @@ function updTile(){
   const bDisp=disponibleCuenta('BBVA');
   const bd=document.getElementById('bbva-disponible');if(bd){bd.textContent=fmtSaldo(bDisp);bd.style.color=colorSaldo(bDisp,'var(--rd)','var(--tl)');}
   const bp=document.getElementById('bbva-pendiente');if(bp)bp.textContent=fmtSaldo(bbvaPend);
-  const bfm=document.getElementById('bbva-tile-fmutuo');if(bfm)bfm.textContent=fmtSaldo(fondoMutuoDisponible(ACTIVE_ID));
-    const bfa=document.getElementById('bbva-tile-fam');if(bfa){const fa=bolsoFamiliaresSaldo();bfa.textContent=fmtSaldo(fa);bfa.style.color=colorSaldo(fa,'var(--rd)','#64D2FF');}
+  const bfm=document.getElementById('bbva-tile-fmutuo');if(bfm)bfm.textContent=fmtSaldo(ST.fm);
+    const bfa=document.getElementById('bbva-tile-fam');if(bfa){const fa=ST.fam;bfa.textContent=fmtSaldo(fa);bfa.style.color=colorSaldo(fa,'var(--rd)','#64D2FF');}
     const bsv=document.getElementById('bbva-tile-svc');if(bsv){const sv=bolsoServiciosSaldo();bsv.textContent=fmtSaldo(sv);bsv.style.color=colorSaldo(sv,'var(--rd)','#FFD60A');}
     const bsvN=document.getElementById('bbva-tile-svc-note');if(bsvN){const pv=bolsoServiciosPendiente();bsvN.textContent=pv>0?'Pdte '+fmtSaldo(pv):'';}
   const bfmN=document.getElementById('bbva-tile-fmutuo-note');if(bfmN){const fmPend=fondoMutuoPendientes(ACTIVE_ID).reduce((s,x)=>s+x.a,0);bfmN.textContent=fmPend>0?fmtSaldo(fmPend)+' pdte.':'';}
-  const ib=document.getElementById('d-ibkr');if(ib)ib.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
-  const pmIb=document.getElementById('pm-ibkr');if(pmIb)pmIb.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(BAL.IBKR).slice(1);
+  const ib=document.getElementById('d-ibkr');if(ib)ib.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(ST.ibkr).slice(1);
+  const pmIb=document.getElementById('pm-ibkr');if(pmIb)pmIb.textContent=SALDOS_OCULTOS?'\u2022\u2022\u2022\u2022':'$'+fmtE(ST.ibkr).slice(1);
   renderCatDonut();
 }
 const CAT_DONUT_PALETTE={'Mercado':'#F5A623','Baby J.A.':'#0A84FF','Deporte':'#30D158','Salud':'#EF4444','Casa':'#BF5AF2','Trabajo':'#06B6D4','Carro/Moto':'#FF9F0A','Remesas':'#EC4899','Compartir Familiar':'#FF375F','Variables Familiares':'#64D2FF','Vacaciones':'#14B8A6','Personales':'#A78BFA','Ahorro':'#10B981','Adicionales':'#9CA3AF','Fondo Emergencia':'#30D158'};
@@ -1727,8 +1735,9 @@ function fondoEmergenciaRowsHTML(){
   return rows||'<div style="padding:16px;text-align:center;color:var(--t3);font-size:12px">Sin movimientos todavia</div>';
 }
 // v192 -- el detalle del Fondo de Emergencia vive dentro del tile "Fondo de Emergencia" (TR J.A.): aportado, consumido, trasladado a TRJAFE y lo que sigue en BBVA por trasladar.
-/* v197 -- FE real = lo que ya esta en TR J.A. + lo reservado en BBVA aun sin trasladar */
-function fondoEmergenciaSaldoReal(){return Math.round(((BAL.TRJAFE||0)+fondoEmergenciaEnCuenta())*100)/100;}
+/* v199 -- el saldo del FE es el de la cuenta TR J.A. (lo mismo que ve Jofre en su tile y en el detalle de la cuenta). Lo reservado en BBVA aun sin trasladar
+   se informa aparte ("POR TRASLADAR"), no se suma al saldo: asi ambas vistas y el detalle nunca difieren. */
+function fondoEmergenciaSaldoReal(){return Math.round((BAL.TRJAFE||0)*100)/100;}
 function fondoEmergenciaResumenHTML(){
   const oc=SALDOS_OCULTOS;const v=function(n){return oc?'••••':fmtE(n);};
   const box=function(l,n,col){return '<div style="background:var(--s1);border-radius:10px;padding:9px"><div style="font-size:9px;color:var(--t3);margin-bottom:3px">'+l+'</div><div style="font-size:14px;font-weight:700;color:'+(col||'var(--t1)')+'">'+v(n)+'</div></div>';};
