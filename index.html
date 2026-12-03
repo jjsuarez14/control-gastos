@@ -1217,7 +1217,7 @@ function __renderAccountOverlay(accId){
   let movsHtml=`<div id="aov-movs" style="padding:0 16px"><div style="font-size:9px;color:var(--t3);font-weight:700;letter-spacing:.07em;margin-bottom:4px">${tituloMovs}</div>`;
   if(movs.length){movs.forEach(t=>{const cat=resolverCategoriaMovimiento(t,accId);movsHtml+=`<div style="display:flex;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)"><div style="font-size:9px;color:var(--t3);width:34px;flex-shrink:0;text-align:center">${t.dt}</div><div style="flex:1"><div style="font-size:12px;color:var(--t1)">${t.l}</div><div style="font-size:9px;color:var(--t3);margin-top:1px">${cat}</div></div><div style="font-size:13px;font-weight:700;color:${t.t?'var(--tl)':'var(--rd)'};">${SALDOS_OCULTOS?'••••':t.a}</div></div>`;});}
   else movsHtml+='<div style="padding:16px;text-align:center;color:var(--t3);font-size:12px">Sin movimientos aún</div>';
-  movsHtml+='<div style="padding:12px 0 16px;text-align:center;font-size:10px;color:var(--t3)">Meses anteriores en <span style="color:var(--t2);font-weight:600">Historial</span></div></div>';
+  movsHtml+=((mass||massielViewActive())?'':'<div style="padding:12px 0 16px;text-align:center;font-size:10px;color:var(--t3)">Meses anteriores en <span style="color:var(--t2);font-weight:600">Historial</span></div>')+'</div>'; // v200: Massiel no tiene Historial
   bodyHtml+=movsHtml;
   html+=`<div style="flex:1;overflow-y:auto;min-height:0">${bodyHtml}</div>`;
   if(!mass||accId==='TRM'){html+=`<div style="padding:14px 16px;flex-shrink:0;border-top:1px solid var(--bd)"><button class="btng" onclick="document.getElementById('aov').style.display='none';openReg('${accId}')">+ Registrar movimiento</button></div>`;}
@@ -1860,7 +1860,12 @@ function ordenarMovsPorFecha(arr){
     return A.i-B.i;
   }).map(x=>x.m);
 }
-function splitFromCuotaTags(tags,id){ if(!Array.isArray(tags))return null; const t=['50/50','55/45','Compartido','Solo Jofre','Solo Massiel'].find(function(x){return tags.includes(x);}); if(!t)return null; return splitFracs(reglaEfectiva(t,id)); } // v195 -- precedencia igual que antes; 50/50, 55/45 y Compartido siguen la regla del mes
+/* v200 -- el reparto de una cuota vive en UN solo tag de esta lista; todos los lectores (reparto, vista de Massiel, etiqueta) y la creacion usan estas mismas definiciones. */
+const CUOTA_REPARTO_TAGS=['50/50','55/45','Compartido','Solo Jofre','Solo Massiel'];
+function repartoDeCuota(tags){return CUOTA_REPARTO_TAGS.find(function(x){return (tags||[]).includes(x);})||null;}
+const CUENTA_TAG_NOMBRE={BBVA:'BBVA',CB:'Caixa',TR:'TR Jofre'};
+function tagsCuotaNueva(cuentaTag,reparto){const t=[];if(CUENTA_TAG_NOMBRE[cuentaTag])t.push(CUENTA_TAG_NOMBRE[cuentaTag]);t.push(CUOTA_REPARTO_TAGS.includes(reparto)?reparto:'Solo Jofre');return t;}
+function splitFromCuotaTags(tags,id){ if(!Array.isArray(tags))return null; const t=repartoDeCuota(tags); if(!t)return null; return splitFracs(reglaEfectiva(t,id)); } // v195 -- precedencia igual que antes; 50/50, 55/45 y Compartido siguen la regla del mes
 function tagToAcc(tag){return tag==='CB'?'CAIXA':tag==='TR'?'TRJ':tag==='BBVA'?'BBVA':tag==='TRM'?'TRM':null;}
 // v172 -- My Box Jubilacion (hucha de Caixa, 71,30/mes, 100% Jofre, sale de su disponible BBVA via "Enviar a Caixa"; Caixa la debita sola).
 // Desde diciembre: Vacaciones va a TR Jofre (no a TRJA) y TRJA pasa a ser My Box.
@@ -3133,7 +3138,7 @@ function saveEdit(){
   }
   closeEdit();updTile();{const fm=document.getElementById('fmov');if(fm&&fm.style.display==='block')renderFondoMutuoMassiel();}toast('✓ Cambio guardado — totales actualizados','var(--tl)');saveState();
 }
-function openAddItem(mode){addMode=mode;applyMode='solo';document.getElementById('add-title').textContent=mode==='cat'?'Nuevo gasto fijo':'Nueva cuota / servicio';document.getElementById('add-rule-label').textContent=mode==='cat'?'REGLA DE REPARTO':'CUENTA';document.getElementById('add-name').value='';document.getElementById('add-amount').value='';const rules=mode==='cat'?['Compartido','Solo Jofre','Solo Massiel']:['BBVA','Caixa','TR Jofre'];addRuleSel=rules[0];document.getElementById('add-rule-wrap').innerHTML=rules.map((r,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddRule(this,'${r}')">${r}</div>`).join('');document.getElementById('add-rule-block').style.display='';if(mode==='cat'){document.getElementById('add-cuenta-block').style.display='';renderCuentaWrap();}else{document.getElementById('add-cuenta-block').style.display='none';}const aab=document.getElementById('add-apply-block');if(aab)aab.style.display='none';document.getElementById('addModal').style.display='flex';}
+function openAddItem(mode){addMode=mode;applyMode='solo';document.getElementById('add-title').textContent=mode==='cat'?'Nuevo gasto fijo':'Nueva cuota / servicio';document.getElementById('add-rule-label').textContent='REGLA DE REPARTO';document.getElementById('add-name').value='';document.getElementById('add-amount').value='';const rules=['Compartido','Solo Jofre','Solo Massiel'];addRuleSel=rules[0];document.getElementById('add-rule-wrap').innerHTML=rules.map((r,i)=>`<div class="resp-item${i===0?' on-comp':''}" onclick="selAddRule(this,'${r}')">${r}</div>`).join('');document.getElementById('add-rule-block').style.display='';document.getElementById('add-cuenta-block').style.display='';renderCuentaWrap();const aab=document.getElementById('add-apply-block');if(aab)aab.style.display='none';document.getElementById('addModal').style.display='flex';}
 function selAddRule(el,val){document.querySelectorAll('#add-rule-wrap .resp-item').forEach(e=>e.classList.remove('on-comp'));el.classList.add('on-comp');addRuleSel=val;}
 function closeAddItem(){document.getElementById('addModal').style.display='none';}
 function syncPagoForNewItem(monthId,label,tag,amt){
@@ -3199,8 +3204,8 @@ function saveAddItem(){
   }
   if(!currentMonth){closeAddItem();return;}
   if(addMode==='cat'){MONTHS[currentMonth].cats.push({id:'custom-'+Date.now(),l:name,a:amt,rule:addRuleSel,tag:addCuentaSel});syncPagoForNewItem(currentMonth,name,addCuentaSel,amt);}
-  else{const eid='cuo-'+currentMonth+'-x'+Date.now();MONTHS[currentMonth].cuotas=MONTHS[currentMonth].cuotas||[];MONTHS[currentMonth].cuotas.push({l:name,tags:[addRuleSel,'Solo Jofre'],amt:fmtE(amt),prog:'Nuevo',pct:0,_editId:eid});
-    const tag=addRuleSel==='Caixa'?'CB':(addRuleSel==='TR Jofre'?'TR':'BBVA');syncPagoForNewItem(currentMonth,name,tag,amt);}
+  else{const eid='cuo-'+currentMonth+'-x'+Date.now();MONTHS[currentMonth].cuotas=MONTHS[currentMonth].cuotas||[];MONTHS[currentMonth].cuotas.push({l:name,tags:tagsCuotaNueva(addCuentaSel,addRuleSel),amt:fmtE(amt),prog:'Nuevo',pct:0,_editId:eid});
+    syncPagoForNewItem(currentMonth,name,addCuentaSel,amt);}
   recalcMonthTotals(currentMonth);
   closeAddItem();openMov(currentMonth);renderPrevision();if(currentMonth===ACTIVE_ID)updPrevCard();updBbvaBadge();
   toast('✓ Ítem agregado — totales y tareas actualizadas','var(--tl)');saveState();
@@ -3503,10 +3508,10 @@ function showMaForecast(){
   document.getElementById('maov').style.display='block';
 }
 const GROUP_META_MA={jofre:{l:'JOFRE',c:'#0A84FF'},massiel:{l:'MASSIEL',c:'#FF375F'},compartida:{l:'COMPARTIDA',c:'#30D158'}};
-function cuotasForMassiel(id){return cuotasFor(id).filter(c=>{const t=c.tags||[];return t.includes('50/50')||t.includes('Solo Massiel');});}
+function cuotasForMassiel(id){return cuotasFor(id).filter(c=>{const r=repartoDeCuota(c.tags);return !!r&&r!=='Solo Jofre';});} // v200: toda cuota con parte de Massiel (50/50, 55/45, Compartido, Solo Massiel); antes 'Compartido' (Movistar desde 2027) no aparecia
 function jofreCuotaRowHTML(c){
   const t=c.tags||[];const total=moneyFromStr(c.amt);
-  const respLabel=t.includes('Solo Jofre')?'Solo Jofre':(t.includes('Solo Massiel')?'Solo Massiel':'50/50');
+  const _rc=repartoDeCuota(t);const respLabel=(_rc==='Solo Jofre'||_rc==='Solo Massiel'||_rc==='Compartido')?_rc:'50/50';
   return `<div style="border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px"><div><div style="font-size:13px;font-weight:600;color:#fff">${c.l}</div><div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:2px">${c.prog} · ${respLabel}</div></div><div style="text-align:right"><div style="font-size:14px;font-weight:800;color:#0A84FF">${fmtE(total)}</div></div></div><div class="btr"><div class="bfl" style="width:${c.pct}%;background:${c.warn?'#64D2FF':'#BF5AF2'}"></div></div></div>`;
 }
 function sMTma(n){[1,2,3].forEach(i=>{const b=document.getElementById('mamt'+i),t=document.getElementById('mamt-tab'+i);if(b)b.classList.remove('on');if(t)t.classList.remove('on');});const b=document.getElementById('mamt'+n),t=document.getElementById('mamt-tab'+n);if(b)b.classList.add('on');if(t)t.classList.add('on');}
