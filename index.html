@@ -4498,7 +4498,11 @@ function renderPrevision(){
   }).join('');
 }
 const CATS=['Mercado','Baby J.A.','Deporte','Salud','Casa','Trabajo','Carro/Moto','Remesas','Compartir Familiar','Variables Familiares','Vacaciones','Personales','Ahorro','Adicionales','Fondo Emergencia'];const CATS_EMOJI={'Mercado':'🛒','Baby J.A.':'👶','Deporte':'🏀','Salud':'🏥','Casa':'🏠','Trabajo':'💼','Carro/Moto':'🚗','Remesas':'💸','Compartir Familiar':'👪','Variables Familiares':'🎈','Vacaciones':'🏖️','Personales':'🙋','Ahorro':'🏦','Adicionales':'➕','Fondo Emergencia':'🚨'};const CATS_INGRESO=['Trabajo','Ahorro','Adicionales'];function catRgba(hex,a){const h=hex.replace('#','');const r=parseInt(h.substring(0,2),16),g=parseInt(h.substring(2,4),16),b=parseInt(h.substring(4,6),16);return 'rgba('+r+','+g+','+b+','+a+')';}
-const ACCOUNTS_LIST=[{id:'BBVA',n:'BBVA'},{id:'CAIXA',n:'Caixa'},{id:'TRJ',n:'TR Jofre'},{id:'TRJA',n:'My Box'},{id:'TRM',n:'TR Massiel'},{id:'IBKR',n:'IBKR'}];
+/* v201 -- FIX RAIZ (3-dic-2026): ACCOUNTS_LIST era una copia manual de 6 cuentas y no incluia TRJAFE (Fondo de Emergencia) ni EFECTIVO, asi que no se podia registrar un abono en ellas.
+   Ahora se deriva de CUENTAS_VALIDAS (orden de presentacion + cualquier cuenta valida que falte se agrega sola), asi que el registro siempre ofrece todas las cuentas que regMov acepta. */
+const ACCOUNTS_ORDEN_REG=['BBVA','CAIXA','TRJ','TRJA','TRM','TRJAFE','EFECTIVO','IBKR'];
+const ACCOUNTS_NOMBRE_REG={BBVA:'BBVA',CAIXA:'Caixa',TRJ:'TR Jofre',TRJA:'My Box',TRM:'TR Massiel',TRJAFE:'Fondo Emerg.',EFECTIVO:'Efectivo',IBKR:'IBKR'};
+const ACCOUNTS_LIST=ACCOUNTS_ORDEN_REG.concat(CUENTAS_VALIDAS.filter(a=>!ACCOUNTS_ORDEN_REG.includes(a))).filter(a=>CUENTAS_VALIDAS.includes(a)).map(a=>({id:a,n:ACCOUNTS_NOMBRE_REG[a]||(ACC_META[a]?ACC_META[a].n:a)}));
 const CUOTAS_NUEVAS=[];const CUOTAS_FUTURAS=[];let reg={},regPath=[];
 function openReg(presetAcc){reg={type:'g',customDate:null,desc:'',amount:null,category:null,account:presetAcc||null,isCuota:null,cNum:null,cType:null,shared:null,caixaCard:null,mesInicio:null,cuotaMonto:null,cuotaMontos:[],cuotasIguales:null,cuotaCuentaDeduccion:null,tareaMes:null,tareaRule:null,_amtStr:'',_capGridOpen:false,_capDescOpen:false,step:'capture'};regPath=[];renderReg();document.getElementById('fov').style.display='flex';fovDragInit();}
 function closeReg(){const fov=document.getElementById('fov');fov.style.display='none';fov.style.zIndex='';}
