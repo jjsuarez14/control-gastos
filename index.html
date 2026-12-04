@@ -1591,6 +1591,8 @@ function fondoMutuoEnCuenta(monthId){
 // normal de BBVA. Esto evita por diseño la clase de bug que costó resolver
 // en Fondo Mutuo entre v78-v81 (doble conteo disponible real / pdte. de
 // cobro / saldo bruto de BBVA).
+/* v203 -- REPOSICION POR REEMBOLSO (renting ARVAL ene/feb-2027). Un item puede traer `reemb`: monto ADICIONAL que viaja en el envio y suma al acumulado de su fondo pero que NO es asignacion del mes (lo financia un reembolso de la empresa que entra en la nomina). `a` sigue siendo la asignacion: categoria, reparto y vistas de Massiel solo leen `a`; envios y acumulados de fondos leen itemEnvioMonto(x)=a+reemb. */
+function itemEnvioMonto(x){return Math.round(((x&&x.a>0?x.a:0)+(x&&x.reemb>0?x.reemb:0))*100)/100;}
 function fondoEmergenciaEntradas(monthId){
   // v92-fix -- excluye ítems legacy destinados a TR J.A. (ej. "Fondo
   // Emergencia (TR J.A.)" de junio, a:100, aho1 del template base DET.ahorro):
@@ -1606,7 +1608,7 @@ function fondoEmergenciaEntradas(monthId){
   return itemsForKey('ahorro',monthId).filter(x=>{
     if(x.key)return x.key==='emergencia';
     return /Fondo Emergencia/i.test(x.l)&&!/TR\s*J\.?A\.?/i.test(x.d||'');
-  }).map(x=>({id:x.id,l:x.l,a:x.a,d:x.d}));
+  }).map(x=>({id:x.id,l:x.l,a:itemEnvioMonto(x),d:x.d})); // v203: el aporte al fondo incluye la reposicion (reemb)
 }
 function fondoEmergenciaAportadoTotal(){
   const idxActivo=MONTH_ORDER.indexOf(ACTIVE_ID);
@@ -1885,7 +1887,7 @@ function vacacionesVanATRJ(id){return !MESES_PRE_MYBOX.includes(id);}
 function myBoxCuotaHTML(id){const mb=myBoxMensual(id);if(!(mb>0))return '';return '<div class="cuota-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px"><div><div style="font-size:13px;font-weight:600;color:var(--t1)">My Box Jubilación</div><div style="display:flex;gap:4px;margin-top:3px;flex-wrap:wrap"><span class="chip" style="background:var(--bd2);color:var(--t2)">Solo Jofre</span><span class="chip" style="background:var(--bd2);color:var(--t2)">Caixa</span></div></div><div style="text-align:right"><div style="font-size:14px;font-weight:800;color:var(--t1)">'+fmtE(mb)+'</div><div style="font-size:9px;color:var(--t3)">Aporte mensual fijo</div></div></div><div class="btr"><div class="bfl" style="width:100%;background:var(--gd)"></div></div></div>';}
 function myBoxMensual(id){return vacacionesVanATRJ(id)?MY_BOX_MENSUAL:0;}
 // Vacaciones acumuladas en TR Jofre: suma de los meses desde dic cuyo "Enviar a TR Jofre" ya se ejecuto (monto = asignacion de Ahorro de ese mes, dinamica). Hoy = 0.
-function vacacionesAcumuladas(){try{let t=0;MONTH_ORDER.forEach(mid=>{if(!vacacionesVanATRJ(mid))return;const tk=(MONTH_PAGOS[mid]||[]).find(p=>p.id===mid+'-eac-tr');if(!tk||!(tk.done||(mid===ACTIVE_ID&&!tareaPendiente(tk))))return;const v=itemsForKey('ahorro',mid).find(x=>x.key==='vacaciones');if(v&&v.a>0)t+=v.a;});return Math.round(t*100)/100;}catch(e){return 0;}}
+function vacacionesAcumuladas(){try{let t=0;MONTH_ORDER.forEach(mid=>{if(!vacacionesVanATRJ(mid))return;const tk=(MONTH_PAGOS[mid]||[]).find(p=>p.id===mid+'-eac-tr');if(!tk||!(tk.done||(mid===ACTIVE_ID&&!tareaPendiente(tk))))return;const v=itemsForKey('ahorro',mid).find(x=>x.key==='vacaciones');if(v&&itemEnvioMonto(v)>0)t+=itemEnvioMonto(v);}); /* v203: + reposicion (reemb) */return Math.round(t*100)/100;}catch(e){return 0;}}
 function buildMonthPagos(id){
   const list=[];const p=id+'-';let caixaSum=0,trjSum=0,malaraSum=0,trjaSum=0,gasSum=0;
   // Tareas eliminadas a mano por Jofre desde una cuenta ("TAREAS DEL MES" ->
@@ -2071,11 +2073,12 @@ function buildMonthPagos(id){
   const carCat=(MONTHS[id].cats||[]).find(c=>c.l==='Carro/Moto');
   if(carCat){
     itemsForKey('carromoto',id).forEach(x=>{
-      if(!(x.a>0))return;
+      const _ea=itemEnvioMonto(x); // v203: a + reemb
+      if(!(_ea>0))return;
       // v177 -- Gasolina NO es una tarea de gasto: es el APORTE mensual al Bolso Gasolina (fondo dentro de Caixa). Viaja dentro de 'Enviar a Caixa' y suma al bolso al marcarlo;
       // el gasto real son los llenados que se registran como 'Gasolina' (ver bolsoGasolinaConsumido).
-      if((x.tag||'CB')==='CB'&&/^\s*gasolina\b/i.test(x.l||'')){caixaSum+=x.a;gasSum+=x.a;}
-      else handleTaggedItem(x.l,x.tag||'CB',x.a);
+      if((x.tag||'CB')==='CB'&&/^\s*gasolina\b/i.test(x.l||'')){caixaSum+=_ea;gasSum+=_ea;}
+      else handleTaggedItem(x.l,x.tag||'CB',_ea);
     });
   }else{
     const rentingLegacy=ahorroItems.find(x=>x.l==='Renting');
@@ -2122,9 +2125,9 @@ function buildMonthPagos(id){
   // tarea individual: se acumula como ahorro, sin gasto calendarizado
   // (igual que Fondo Mutuo/Fondo Emergencia).
   const vac=ahorroItems.find(x=>x.key==='vacaciones');
-  if(vac&&vac.a>0){if(vacacionesVanATRJ(id))trjSum+=vac.a;else trjaSum+=vac.a;}
+  if(vac&&itemEnvioMonto(vac)>0){if(vacacionesVanATRJ(id))trjSum+=itemEnvioMonto(vac);else trjaSum+=itemEnvioMonto(vac);} // v203: a + reemb
   const inv=ahorroItems.find(x=>/Inversión|Piso/.test(x.l));
-  if(inv&&inv.a>0)pushDirect('Enviar a IBKR','IBKR',inv.a,{cat:'enviar',src:'BBVA'}); {const feT=ahorroItems.find(x=>x.key==='emergencia'); if(feT&&feT.a>0&&MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene'))pushDirect('Enviar a TR J.A. · Fondo de Emergencia','TRJAFE',feT.a,{cat:'enviar',src:'BBVA',traspasoFE:true});} // v184: destino IBKR, origen BBVA (antes acc:'BBVA' => movimiento BBVA->BBVA de neto 0: el saldo de BBVA quedaba inflado)
+  if(inv&&itemEnvioMonto(inv)>0)pushDirect('Enviar a IBKR','IBKR',itemEnvioMonto(inv),{cat:'enviar',src:'BBVA'}); /* v203: a + reemb */ {const feT=ahorroItems.find(x=>x.key==='emergencia'); if(feT&&itemEnvioMonto(feT)>0&&MONTH_ORDER.indexOf(id)>=MONTH_ORDER.indexOf('ene'))pushDirect('Enviar a TR J.A. · Fondo de Emergencia','TRJAFE',itemEnvioMonto(feT),{cat:'enviar',src:'BBVA',traspasoFE:true});} /* v203: a + reemb */ // v184: destino IBKR, origen BBVA (antes acc:'BBVA' => movimiento BBVA->BBVA de neto 0: el saldo de BBVA quedaba inflado)
   {const mb=myBoxMensual(id);if(mb>0&&!removedSet.has(p+'mybox')){caixaSum+=mb;list.push({id:p+'mybox',l:'My Box Jubilación',acc:'CAIXA',amt:mb,cat:'gasto',done:false,dest:'TRJA',sistema:true});}}
   if(caixaSum>0)list.unshift({id:p+'eac-cb',l:'Enviar a Caixa',acc:'CAIXA',src:'BBVA',amt:Math.round(caixaSum*100)/100,cat:'enviar',done:false,gasolinaAporte:gasSum>0?Math.round(gasSum*100)/100:undefined});
   if(trjSum>0)list.unshift({id:p+'eac-tr',l:'Enviar a TR Jofre',acc:'TRJ',src:'BBVA',amt:Math.round(trjSum*100)/100,cat:'enviar',done:false});
@@ -5465,7 +5468,7 @@ function mergeItemArrays(freshArr,savedArr){
     // copiaba esos tres campos desde lo guardado. Root cause del bug donde
     // el flag "especial" de agosto (y probablemente el de julio) desaparecía
     // silenciosamente tras cualquier saveState/applyState -- ver auditoría CDG(9).
-    return Object.assign({},fi,{a:si.a!=null?si.a:fi.a,l:si.l||fi.l,d:si.d!=null?si.d:fi.d,tipo:si.tipo!==undefined?si.tipo:fi.tipo,est:si.est!==undefined?si.est:fi.est,man:si.man!==undefined?si.man:fi.man});  // v149: est/man tambien se conservan
+    return Object.assign({},fi,{a:si.a!=null?si.a:fi.a,l:si.l||fi.l,d:si.d!=null?si.d:fi.d,tipo:si.tipo!==undefined?si.tipo:fi.tipo,est:si.est!==undefined?si.est:fi.est,man:si.man!==undefined?si.man:fi.man,reemb:si.reemb!==undefined?si.reemb:fi.reemb});  // v149: est/man tambien se conservan; v203: reemb (reposicion por reembolso)
   });
   savedArr.forEach(si=>{if(!freshIds.has(si.id)&&/^custom-/.test(si.id))merged.push(si);});
   return merged;
